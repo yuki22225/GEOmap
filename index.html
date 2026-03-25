@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>線引きツール</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500;700&display=swap');
+
+  :root {
+    --bg: #0f1117;
+    --panel: #181c25;
+    --panel2: #1e2330;
+    --border: #2a3040;
+    --accent: #4ade9a;
+    --accent2: #3b82f6;
+    --text: #e2e8f0;
+    --text2: #8896a8;
+    --solid-color: #4ade9a;
+    --dot-color: #fb923c;
+    --dash-color: #a78bfa;
+    --danger: #f87171;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Noto Sans JP', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  header {
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 0 16px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-shrink: 0;
+    z-index: 1000;
+  }
+
+  .logo {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--accent);
+    letter-spacing: 0.05em;
+    white-space: nowrap;
+  }
+
+  .header-sep { flex: 1; }
+
+  .file-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text2);
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  .file-btn:hover { border-color: var(--accent2); color: var(--text); }
+  .file-btn input { display: none; }
+
+  .export-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    background: var(--accent);
+    border: none;
+    border-radius: 6px;
+    color: #0f1117;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  .export-btn:hover { opacity: 0.85; }
+
+  .undo-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text2);
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  .undo-btn:hover { border-color: var(--danger); color: var(--danger); }
+
+  .main {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  /* ===== SIDEBAR ===== */
+  .sidebar {
+    width: 220px;
+    flex-shrink: 0;
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    z-index: 500;
+  }
+
+  .section {
+    padding: 14px 14px 10px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .section-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    color: var(--text2);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+
+  /* 線種ボタン */
+  .line-type-btn {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 9px 10px;
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    cursor: pointer;
+    margin-bottom: 6px;
+    transition: all 0.15s;
+    color: var(--text2);
+    font-size: 13px;
+    text-align: left;
+  }
+  .line-type-btn.active { border-color: currentColor; color: var(--text); }
+  .line-type-btn.solid  { --btn-color: var(--solid-color); }
+  .line-type-btn.dotted { --btn-color: var(--dot-color); }
+  .line-type-btn.dashed { --btn-color: var(--dash-color); }
+  .line-type-btn.active { color: var(--btn-color); background: color-mix(in srgb, var(--btn-color) 10%, var(--panel2)); }
+
+  .line-preview {
+    width: 36px;
+    height: 2px;
+    border-radius: 1px;
+    flex-shrink: 0;
+  }
+  .solid  .line-preview { background: var(--solid-color); }
+  .dotted .line-preview { background: none; border-top: 2px dotted var(--dot-color); }
+  .dashed .line-preview { background: none; border-top: 2px dashed var(--dash-color); }
+
+  /* 描画モード */
+  .mode-toggle {
+    display: flex;
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 3px;
+    gap: 3px;
+    margin-bottom: 0;
+  }
+  .mode-btn {
+    flex: 1;
+    padding: 6px 4px;
+    border: none;
+    border-radius: 5px;
+    background: none;
+    color: var(--text2);
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-align: center;
+    font-family: 'Noto Sans JP', sans-serif;
+  }
+  .mode-btn.active {
+    background: var(--accent2);
+    color: #fff;
+    font-weight: 500;
+  }
+
+  /* 集計 */
+  .stat-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .stat-row:last-child { border-bottom: none; }
+  .stat-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .stat-label { font-size: 12px; color: var(--text2); flex: 1; }
+  .stat-value {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    color: var(--text);
+  }
+
+  .total-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 0 0;
+    border-top: 1px solid var(--border);
+    margin-top: 4px;
+  }
+  .total-label { font-size: 12px; color: var(--text2); }
+  .total-value {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--accent);
+  }
+
+  /* 線リスト */
+  .line-list { flex: 1; overflow-y: auto; padding: 8px; }
+
+  .line-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 8px;
+    border-radius: 6px;
+    margin-bottom: 3px;
+    cursor: pointer;
+    transition: background 0.1s;
+    font-size: 12px;
+    color: var(--text2);
+  }
+  .line-item:hover { background: var(--panel2); }
+  .line-item.selected { background: var(--panel2); color: var(--text); }
+  .line-item-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .line-item-dist {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    margin-left: auto;
+    white-space: nowrap;
+  }
+  .line-item-del {
+    background: none;
+    border: none;
+    color: var(--text2);
+    cursor: pointer;
+    padding: 0 2px;
+    font-size: 14px;
+    line-height: 1;
+    opacity: 0;
+    transition: opacity 0.1s;
+  }
+  .line-item:hover .line-item-del { opacity: 1; }
+  .line-item-del:hover { color: var(--danger); }
+
+  /* 地図 */
+  #map {
+    flex: 1;
+    background: #1a1f2e;
+  }
+
+  /* 描画中インジケーター */
+  .drawing-hint {
+    position: absolute;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 8px 18px;
+    font-size: 12px;
+    color: var(--text2);
+    z-index: 900;
+    pointer-events: none;
+    display: none;
+    white-space: nowrap;
+  }
+  .drawing-hint.visible { display: block; }
+  .drawing-hint span { color: var(--accent); font-weight: 500; }
+
+  /* Leaflet ダーク対応 */
+  .leaflet-tile { filter: brightness(0.75) saturate(0.8); }
+  .leaflet-control-zoom a {
+    background: var(--panel) !important;
+    color: var(--text) !important;
+    border-color: var(--border) !important;
+  }
+  .leaflet-control-zoom a:hover { background: var(--panel2) !important; }
+
+  /* スクロールバー */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">// 線引きツール</div>
+  <div class="header-sep"></div>
+  <label class="file-btn">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+    GeoJSON読込
+    <input type="file" id="fileInput" accept=".geojson,.json">
+  </label>
+  <button class="undo-btn" onclick="undoLast()">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+    元に戻す
+  </button>
+  <button class="export-btn" onclick="exportGeoJSON()">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+    GeoJSON出力
+  </button>
+</header>
+
+<div class="main">
+  <div class="sidebar">
+
+    <!-- 線種 -->
+    <div class="section">
+      <div class="section-label">線種</div>
+      <button class="line-type-btn solid active" onclick="setLineType('solid',this)">
+        <div class="line-preview"></div>実線
+      </button>
+      <button class="line-type-btn dotted" onclick="setLineType('dotted',this)">
+        <div class="line-preview"></div>点線
+      </button>
+      <button class="line-type-btn dashed" onclick="setLineType('dashed',this)">
+        <div class="line-preview"></div>破線
+      </button>
+    </div>
+
+    <!-- 描画モード -->
+    <div class="section">
+      <div class="section-label">描画モード</div>
+      <div class="mode-toggle">
+        <button class="mode-btn active" id="mode-draw" onclick="setMode('draw')">✏ 描画</button>
+        <button class="mode-btn" id="mode-select" onclick="setMode('select')">↖ 選択</button>
+      </div>
+    </div>
+
+    <!-- 集計 -->
+    <div class="section">
+      <div class="section-label">距離集計</div>
+      <div id="stats">
+        <div class="stat-row">
+          <div class="stat-dot" style="background:var(--solid-color)"></div>
+          <div class="stat-label">実線</div>
+          <div class="stat-value" id="stat-solid">0.000 km</div>
+        </div>
+        <div class="stat-row">
+          <div class="stat-dot" style="background:var(--dot-color)"></div>
+          <div class="stat-label">点線</div>
+          <div class="stat-value" id="stat-dotted">0.000 km</div>
+        </div>
+        <div class="stat-row">
+          <div class="stat-dot" style="background:var(--dash-color)"></div>
+          <div class="stat-label">破線</div>
+          <div class="stat-value" id="stat-dashed">0.000 km</div>
+        </div>
+        <div class="total-row">
+          <div class="total-label">合計</div>
+          <div class="total-value" id="stat-total">0.000 km</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 線一覧 -->
+    <div class="section-label" style="padding:14px 14px 6px; font-family:'IBM Plex Mono',monospace; font-size:10px; color:var(--text2); letter-spacing:0.12em; text-transform:uppercase;">線一覧</div>
+    <div class="line-list" id="lineList">
+      <div style="font-size:12px;color:var(--text2);padding:8px;text-align:center;">まだ線がありません</div>
+    </div>
+
+  </div>
+
+  <div style="position:relative;flex:1;">
+    <div id="map"></div>
+    <div class="drawing-hint" id="hint">
+      クリックで点を追加 / <span>ダブルクリック</span>で確定 / Escでキャンセル
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Turf.js/6.5.0/turf.min.js"></script>
+<script>
+// ===== 状態 =====
+let currentType = 'solid';
+let mode = 'draw';
+let lines = [];       // { id, type, latlngs, polyline, length }
+let selectedId = null;
+let drawingPoints = [];
+let tempPolyline = null;
+let tempMarkers = [];
+let nextId = 1;
+let undoStack = [];
+
+const COLORS = { solid: '#4ade9a', dotted: '#fb923c', dashed: '#a78bfa' };
+const DASH = {
+  solid:  [],
+  dotted: [2, 8],
+  dashed: [12, 8]
+};
+
+// ===== 地図初期化 =====
+const map = L.map('map', { zoomControl: true, doubleClickZoom: false }).setView([35.681, 139.767], 13);
+
+// 地理院地図タイル
+L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png', {
+  attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank">地理院タイル</a>',
+  maxZoom: 18
+}).addTo(map);
+
+// ===== 描画ロジック =====
+map.on('click', onMapClick);
+map.on('dblclick', onMapDblClick);
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') cancelDrawing();
+});
+
+function onMapClick(e) {
+  if (mode !== 'draw') return;
+  drawingPoints.push(e.latlng);
+
+  // 仮マーカー
+  const m = L.circleMarker(e.latlng, {
+    radius: 4,
+    color: COLORS[currentType],
+    fillColor: COLORS[currentType],
+    fillOpacity: 1,
+    weight: 1.5
+  }).addTo(map);
+  tempMarkers.push(m);
+
+  // 仮ライン更新
+  if (tempPolyline) map.removeLayer(tempPolyline);
+  if (drawingPoints.length >= 2) {
+    tempPolyline = L.polyline(drawingPoints, {
+      color: COLORS[currentType],
+      weight: 2.5,
+      dashArray: DASH[currentType].join(' ') || null,
+      opacity: 0.7
+    }).addTo(map);
+  }
+
+  document.getElementById('hint').classList.add('visible');
+}
+
+function onMapDblClick(e) {
+  if (mode !== 'draw') return;
+  if (drawingPoints.length < 2) { cancelDrawing(); return; }
+
+  // 最後のクリックはダブルクリックの1回目 → そのまま確定
+  commitLine();
+}
+
+function commitLine() {
+  if (drawingPoints.length < 2) { cancelDrawing(); return; }
+
+  const latlngs = [...drawingPoints];
+  const geojsonCoords = latlngs.map(p => [p.lng, p.lat]);
+  const turfLine = turf.lineString(geojsonCoords);
+  const length = turf.length(turfLine, { units: 'kilometers' });
+
+  const polyline = L.polyline(latlngs, {
+    color: COLORS[currentType],
+    weight: 2.5,
+    dashArray: DASH[currentType].join(' ') || null,
+    opacity: 0.9
+  }).addTo(map);
+
+  const id = nextId++;
+  const line = { id, type: currentType, latlngs, polyline, length };
+  lines.push(line);
+  undoStack.push({ action: 'add', id });
+
+  polyline.on('click', () => {
+    if (mode === 'select') selectLine(id);
+  });
+
+  cleanupDrawing();
+  updateStats();
+  updateLineList();
+}
+
+function cancelDrawing() {
+  cleanupDrawing();
+}
+
+function cleanupDrawing() {
+  drawingPoints = [];
+  if (tempPolyline) { map.removeLayer(tempPolyline); tempPolyline = null; }
+  tempMarkers.forEach(m => map.removeLayer(m));
+  tempMarkers = [];
+  document.getElementById('hint').classList.remove('visible');
+}
+
+// ===== 線種・モード =====
+function setLineType(type, btn) {
+  currentType = type;
+  document.querySelectorAll('.line-type-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+function setMode(m) {
+  mode = m;
+  document.getElementById('mode-draw').classList.toggle('active', m === 'draw');
+  document.getElementById('mode-select').classList.toggle('active', m === 'select');
+  if (m === 'draw') { deselectLine(); cancelDrawing(); }
+  map.getContainer().style.cursor = m === 'select' ? 'default' : 'crosshair';
+}
+
+// ===== 選択・削除 =====
+function selectLine(id) {
+  deselectLine();
+  selectedId = id;
+  const line = lines.find(l => l.id === id);
+  if (line) {
+    line.polyline.setStyle({ weight: 4, opacity: 1 });
+    document.querySelectorAll('.line-item').forEach(el => {
+      el.classList.toggle('selected', parseInt(el.dataset.id) === id);
+    });
+  }
+}
+
+function deselectLine() {
+  if (selectedId !== null) {
+    const line = lines.find(l => l.id === selectedId);
+    if (line) line.polyline.setStyle({ weight: 2.5, opacity: 0.9 });
+    document.querySelectorAll('.line-item').forEach(el => el.classList.remove('selected'));
+    selectedId = null;
+  }
+}
+
+function deleteLine(id) {
+  const idx = lines.findIndex(l => l.id === id);
+  if (idx === -1) return;
+  const line = lines[idx];
+  undoStack.push({ action: 'delete', line: { ...line } });
+  map.removeLayer(line.polyline);
+  lines.splice(idx, 1);
+  if (selectedId === id) selectedId = null;
+  updateStats();
+  updateLineList();
+}
+
+function undoLast() {
+  const op = undoStack.pop();
+  if (!op) return;
+  if (op.action === 'add') {
+    const idx = lines.findIndex(l => l.id === op.id);
+    if (idx !== -1) {
+      map.removeLayer(lines[idx].polyline);
+      lines.splice(idx, 1);
+    }
+  } else if (op.action === 'delete') {
+    const l = op.line;
+    const polyline = L.polyline(l.latlngs, {
+      color: COLORS[l.type],
+      weight: 2.5,
+      dashArray: DASH[l.type].join(' ') || null,
+      opacity: 0.9
+    }).addTo(map);
+    polyline.on('click', () => { if (mode === 'select') selectLine(l.id); });
+    lines.push({ ...l, polyline });
+  }
+  updateStats();
+  updateLineList();
+}
+
+// ===== 集計 =====
+function updateStats() {
+  const totals = { solid: 0, dotted: 0, dashed: 0 };
+  lines.forEach(l => { totals[l.type] = (totals[l.type] || 0) + l.length; });
+  document.getElementById('stat-solid').textContent  = totals.solid.toFixed(3) + ' km';
+  document.getElementById('stat-dotted').textContent = totals.dotted.toFixed(3) + ' km';
+  document.getElementById('stat-dashed').textContent = totals.dashed.toFixed(3) + ' km';
+  const total = totals.solid + totals.dotted + totals.dashed;
+  document.getElementById('stat-total').textContent = total.toFixed(3) + ' km';
+}
+
+// ===== 線一覧 =====
+function updateLineList() {
+  const container = document.getElementById('lineList');
+  if (lines.length === 0) {
+    container.innerHTML = '<div style="font-size:12px;color:var(--text2);padding:8px;text-align:center;">まだ線がありません</div>';
+    return;
+  }
+  const TYPE_LABEL = { solid: '実線', dotted: '点線', dashed: '破線' };
+  container.innerHTML = lines.map((l, i) => `
+    <div class="line-item" data-id="${l.id}" onclick="selectLine(${l.id})">
+      <div class="line-item-dot" style="background:${COLORS[l.type]}"></div>
+      <span>${TYPE_LABEL[l.type]} #${i+1}</span>
+      <span class="line-item-dist">${l.length.toFixed(3)}km</span>
+      <button class="line-item-del" onclick="event.stopPropagation();deleteLine(${l.id})" title="削除">×</button>
+    </div>
+  `).join('');
+}
+
+// ===== GeoJSON読込 =====
+document.getElementById('fileInput').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const gj = JSON.parse(ev.target.result);
+      importGeoJSON(gj);
+    } catch(err) {
+      alert('GeoJSONの読み込みに失敗しました: ' + err.message);
+    }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+});
+
+function importGeoJSON(gj) {
+  const features = gj.type === 'FeatureCollection' ? gj.features
+    : gj.type === 'Feature' ? [gj]
+    : [];
+
+  let added = 0;
+  features.forEach(f => {
+    if (!f.geometry) return;
+    const geom = f.geometry;
+    const props = f.properties || {};
+
+    // LineStringのみ対応
+    let coordsList = [];
+    if (geom.type === 'LineString') coordsList = [geom.coordinates];
+    else if (geom.type === 'MultiLineString') coordsList = geom.coordinates;
+    else return;
+
+    // 線種判定: _lineType プロパティ or stroke-dasharray
+    let lineType = 'solid';
+    if (props._lineType && COLORS[props._lineType]) lineType = props._lineType;
+    else if (props['stroke-dasharray']) {
+      const da = props['stroke-dasharray'];
+      if (da.includes('2')) lineType = 'dotted';
+      else if (da.includes('12')) lineType = 'dashed';
+    }
+
+    coordsList.forEach(coords => {
+      const latlngs = coords.map(c => L.latLng(c[1], c[0]));
+      if (latlngs.length < 2) return;
+
+      const turfLine = turf.lineString(coords);
+      const length = turf.length(turfLine, { units: 'kilometers' });
+
+      const polyline = L.polyline(latlngs, {
+        color: COLORS[lineType],
+        weight: 2.5,
+        dashArray: DASH[lineType].join(' ') || null,
+        opacity: 0.9
+      }).addTo(map);
+
+      const id = nextId++;
+      const line = { id, type: lineType, latlngs, polyline, length };
+      lines.push(line);
+      undoStack.push({ action: 'add', id });
+      polyline.on('click', () => { if (mode === 'select') selectLine(id); });
+      added++;
+    });
+  });
+
+  if (added > 0) {
+    // 読み込んだ線にフィット
+    const group = L.featureGroup(lines.map(l => l.polyline));
+    map.fitBounds(group.getBounds(), { padding: [40, 40] });
+    updateStats();
+    updateLineList();
+    alert(`${added}本の線を読み込みました`);
+  } else {
+    alert('LineString/MultiLineStringが見つかりませんでした');
+  }
+}
+
+// ===== GeoJSON出力 =====
+function exportGeoJSON() {
+  if (lines.length === 0) { alert('線がありません'); return; }
+  const TYPE_LABEL = { solid: '実線', dotted: '点線', dashed: '破線' };
+
+  const features = lines.map(l => ({
+    type: 'Feature',
+    properties: {
+      _lineType: l.type,
+      _lineTypeLabel: TYPE_LABEL[l.type],
+      _lengthKm: parseFloat(l.length.toFixed(6)),
+      'stroke': COLORS[l.type],
+      'stroke-width': 2.5,
+      'stroke-dasharray': DASH[l.type].join(' ') || null,
+      'stroke-opacity': 0.9
+    },
+    geometry: {
+      type: 'LineString',
+      coordinates: l.latlngs.map(p => [p.lng, p.lat])
+    }
+  }));
+
+  // 集計メタデータ
+  const totals = { solid: 0, dotted: 0, dashed: 0 };
+  lines.forEach(l => { totals[l.type] += l.length; });
+
+  const geojson = {
+    type: 'FeatureCollection',
+    metadata: {
+      exportedAt: new Date().toISOString(),
+      totalLines: lines.length,
+      summary: {
+        solid:  parseFloat(totals.solid.toFixed(6)),
+        dotted: parseFloat(totals.dotted.toFixed(6)),
+        dashed: parseFloat(totals.dashed.toFixed(6)),
+        total:  parseFloat((totals.solid + totals.dotted + totals.dashed).toFixed(6))
+      }
+    },
+    features
+  };
+
+  const blob = new Blob([JSON.stringify(geojson, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `lines_${new Date().toISOString().slice(0,10)}.geojson`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ===== 初期カーソル =====
+map.getContainer().style.cursor = 'crosshair';
+</script>
+</body>
+</html>
