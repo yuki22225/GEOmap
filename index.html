@@ -10,37 +10,34 @@
 
   :root {
     --bg: #f4f7fb;
-    --panel: #ffffff;
+    --panel: rgba(255, 255, 255, 0.94);
     --border: #d7e0ea;
     --text: #1f2937;
     --muted: #667085;
     --accent: #0f766e;
-    --solid: #16a34a;
-    --dotted: #ea580c;
-    --dashed: #7c3aed;
   }
 
   * { box-sizing: border-box; }
 
   body {
     margin: 0;
-    font-family: 'Noto Sans JP', sans-serif;
-    background: linear-gradient(180deg, #eef4fb 0%, #f8fafc 100%);
-    color: var(--text);
     min-height: 100vh;
+    font-family: 'Noto Sans JP', sans-serif;
+    color: var(--text);
+    background: linear-gradient(180deg, #eef4fb 0%, #f8fafc 100%);
   }
 
   .app {
     display: grid;
-    grid-template-columns: 320px 1fr;
+    grid-template-columns: 340px 1fr;
     min-height: 100vh;
   }
 
   .sidebar {
-    background: rgba(255, 255, 255, 0.94);
-    border-right: 1px solid var(--border);
-    padding: 20px;
     overflow-y: auto;
+    padding: 20px;
+    background: var(--panel);
+    border-right: 1px solid var(--border);
     backdrop-filter: blur(8px);
   }
 
@@ -57,11 +54,11 @@
   }
 
   .card {
-    background: var(--panel);
+    margin-bottom: 14px;
+    padding: 16px;
     border: 1px solid var(--border);
     border-radius: 14px;
-    padding: 16px;
-    margin-bottom: 14px;
+    background: #fff;
     box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
   }
 
@@ -82,8 +79,8 @@
     align-items: center;
     width: 100%;
     min-height: 42px;
-    border-radius: 10px;
     border: 1px solid var(--border);
+    border-radius: 10px;
     background: #fff;
     color: var(--text);
     font-size: 14px;
@@ -95,19 +92,19 @@
 
   .button:hover,
   .file-label:hover {
-    border-color: var(--accent);
     color: var(--accent);
+    border-color: var(--accent);
   }
 
   .button.primary {
+    color: #fff;
     background: var(--accent);
     border-color: var(--accent);
-    color: #fff;
   }
 
   .button.primary:hover {
-    filter: brightness(0.95);
     color: #fff;
+    filter: brightness(0.96);
   }
 
   .button:disabled {
@@ -119,39 +116,6 @@
     display: none;
   }
 
-  .summary-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 10px 0;
-    border-bottom: 1px solid #edf2f7;
-    gap: 12px;
-  }
-
-  .summary-row:last-child {
-    border-bottom: none;
-    padding-bottom: 0;
-  }
-
-  .label {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 14px;
-  }
-
-  .dot {
-    width: 10px;
-    height: 10px;
-    border-radius: 999px;
-    flex-shrink: 0;
-  }
-
-  .value {
-    font-variant-numeric: tabular-nums;
-    font-weight: 700;
-  }
-
   .meta {
     display: grid;
     gap: 8px;
@@ -159,19 +123,74 @@
     font-size: 13px;
   }
 
+  .summary-list,
   .files {
     display: grid;
     gap: 8px;
-    max-height: 180px;
-    overflow-y: auto;
   }
 
+  .summary-item,
   .file-item {
-    padding: 10px 12px;
+    border: 1px solid #e8eef5;
     border-radius: 10px;
     background: #f8fafc;
-    border: 1px solid #e8eef5;
+    padding: 10px 12px;
+  }
+
+  .summary-item {
+    display: grid;
+    gap: 6px;
+  }
+
+  .summary-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .summary-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
     font-size: 13px;
+    font-weight: 500;
+  }
+
+  .swatch {
+    width: 12px;
+    height: 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(15, 23, 42, 0.15);
+    flex-shrink: 0;
+  }
+
+  .summary-key {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .summary-value {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .summary-meta {
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  .total-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid #edf2f7;
+    font-weight: 700;
   }
 
   #map-wrap {
@@ -191,11 +210,11 @@
     bottom: 16px;
     z-index: 500;
     padding: 10px 12px;
-    background: rgba(255, 255, 255, 0.92);
     border: 1px solid var(--border);
     border-radius: 12px;
-    font-size: 12px;
+    background: rgba(255, 255, 255, 0.92);
     color: var(--muted);
+    font-size: 12px;
     backdrop-filter: blur(6px);
   }
 
@@ -221,7 +240,7 @@
 <div class="app">
   <aside class="sidebar">
     <h1>GeoJSON集計マップ</h1>
-    <p class="lead">地理院地図で作成した GeoJSON を読み込み、線の種類ごとの総距離を集計します。複数ファイルをまとめて地図表示し、合成した GeoJSON として書き出せます。</p>
+    <p class="lead">地理院地図を背景に、GeoJSON の線データを読み込みます。`_color` と `_dashArray` ごとの総距離を集計し、複数ファイルを 1 つの GeoJSON に合成して書き出せます。</p>
 
     <section class="card">
       <h2>ファイル操作</h2>
@@ -237,21 +256,12 @@
 
     <section class="card">
       <h2>距離集計</h2>
-      <div class="summary-row">
-        <div class="label"><span class="dot" style="background: var(--solid)"></span>実線</div>
-        <div class="value" id="stat-solid">0.000 km</div>
+      <div class="summary-list" id="summaryList">
+        <div class="summary-item">まだ集計結果はありません</div>
       </div>
-      <div class="summary-row">
-        <div class="label"><span class="dot" style="background: var(--dotted)"></span>点線</div>
-        <div class="value" id="stat-dotted">0.000 km</div>
-      </div>
-      <div class="summary-row">
-        <div class="label"><span class="dot" style="background: var(--dashed)"></span>破線</div>
-        <div class="value" id="stat-dashed">0.000 km</div>
-      </div>
-      <div class="summary-row">
-        <div class="label">合計</div>
-        <div class="value" id="stat-total">0.000 km</div>
+      <div class="total-row">
+        <span>全体合計</span>
+        <span id="statTotal">0.000 km</span>
       </div>
     </section>
 
@@ -274,32 +284,22 @@
 
   <main id="map-wrap">
     <div id="map"></div>
-    <div class="map-note">ベースマップは地理院地図です。取得に失敗した場合は OpenStreetMap に自動切替します。</div>
+    <div class="map-note">ベースマップは地理院地図です。取得に失敗したときだけ OpenStreetMap に切り替えます。</div>
   </main>
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script src="https://cdn.jsdelivr.net/npm/@turf/turf@6/turf.min.js"></script>
 <script>
+const INITIAL_VIEW = [35.681236, 139.767125];
+
 const state = {
   features: [],
   fileNames: [],
   mapLayers: []
 };
 
-const COLORS = {
-  solid: '#16a34a',
-  dotted: '#ea580c',
-  dashed: '#7c3aed'
-};
-
-const DASH = {
-  solid: null,
-  dotted: '2 8',
-  dashed: '12 8'
-};
-
-const map = L.map('map', { zoomControl: true }).setView([35.681236, 139.767125], 12);
+const map = L.map('map', { zoomControl: true }).setView(INITIAL_VIEW, 12);
 
 const gsiLayer = L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png', {
   attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank">地理院タイル</a>',
@@ -330,16 +330,15 @@ function handleFiles(event) {
   const files = Array.from(event.target.files || []);
   if (!files.length) return;
 
-  Promise.all(files.map(readFileAsText))
+  Promise.all(files.map(readGeoJSON))
     .then(results => {
       let addedCount = 0;
 
-      results.forEach(({ name, text }) => {
-        const geojson = JSON.parse(text);
-        const normalized = normalizeGeoJSON(geojson, name);
-        state.features.push(...normalized);
+      results.forEach(({ name, geojson }) => {
+        const features = extractLineFeatures(geojson, name);
+        state.features.push(...features);
         state.fileNames.push(name);
-        addedCount += normalized.length;
+        addedCount += features.length;
       });
 
       renderAll();
@@ -354,16 +353,22 @@ function handleFiles(event) {
     });
 }
 
-function readFileAsText(file) {
+function readGeoJSON(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => resolve({ name: file.name, text: reader.result });
+    reader.onload = () => {
+      try {
+        resolve({ name: file.name, geojson: JSON.parse(reader.result) });
+      } catch (error) {
+        reject(error);
+      }
+    };
     reader.onerror = () => reject(reader.error || new Error('ファイルを読めませんでした'));
     reader.readAsText(file, 'UTF-8');
   });
 }
 
-function normalizeGeoJSON(input, sourceName) {
+function extractLineFeatures(input, sourceName) {
   const features = input.type === 'FeatureCollection'
     ? input.features
     : input.type === 'Feature'
@@ -375,21 +380,17 @@ function normalizeGeoJSON(input, sourceName) {
   features.forEach(feature => {
     if (!feature || !feature.geometry) return;
 
-    const { geometry } = feature;
     const properties = feature.properties || {};
-    const type = resolveLineType(properties);
+    const geometry = feature.geometry;
 
-    if (geometry.type === 'LineString') {
-      if (isValidLine(geometry.coordinates)) {
-        lines.push(createFeature(geometry.coordinates, properties, type, sourceName));
-      }
-      return;
+    if (geometry.type === 'LineString' && isValidLine(geometry.coordinates)) {
+      lines.push(createLineFeature(geometry.coordinates, properties, sourceName));
     }
 
-    if (geometry.type === 'MultiLineString') {
+    if (geometry.type === 'MultiLineString' && Array.isArray(geometry.coordinates)) {
       geometry.coordinates.forEach(coords => {
         if (isValidLine(coords)) {
-          lines.push(createFeature(coords, properties, type, sourceName));
+          lines.push(createLineFeature(coords, properties, sourceName));
         }
       });
     }
@@ -398,45 +399,65 @@ function normalizeGeoJSON(input, sourceName) {
   return lines;
 }
 
-function isValidLine(coords) {
-  return Array.isArray(coords) && coords.length >= 2;
-}
+function createLineFeature(coords, properties, sourceName) {
+  const style = normalizeStyle(properties);
 
-function resolveLineType(properties) {
-  if (properties._lineType && COLORS[properties._lineType]) {
-    return properties._lineType;
-  }
-
-  const dashValue = String(
-    properties['stroke-dasharray'] ||
-    properties.strokeDasharray ||
-    properties.lineStyle ||
-    ''
-  ).toLowerCase();
-
-  if (dashValue.includes('2 8') || dashValue.includes('dot') || dashValue.includes('dotted')) {
-    return 'dotted';
-  }
-
-  if (dashValue.includes('12 8') || dashValue.includes('dash') || dashValue.includes('dashed')) {
-    return 'dashed';
-  }
-
-  return 'solid';
-}
-
-function createFeature(coords, properties, type, sourceName) {
   return {
     type: 'Feature',
     properties: {
       ...properties,
-      _lineType: type,
       sourceFile: sourceName,
+      _color: style.color,
+      _dashArray: style.dashArray,
       _lengthKm: turf.length(turf.lineString(coords), { units: 'kilometers' })
     },
     geometry: {
       type: 'LineString',
       coordinates: coords
+    }
+  };
+}
+
+function normalizeStyle(properties) {
+  const color = typeof properties._color === 'string' && properties._color.trim()
+    ? properties._color.trim()
+    : 'unknown';
+
+  const rawDash = properties._dashArray ?? properties['stroke-dasharray'] ?? 'solid';
+  const dashArray = String(rawDash).replace(/\s+/g, '') || 'solid';
+
+  return { color, dashArray };
+}
+
+function isValidLine(coords) {
+  return Array.isArray(coords) && coords.length >= 2;
+}
+
+function aggregateByColorAndDash(features) {
+  const groups = new Map();
+
+  features.forEach(feature => {
+    const color = feature.properties._color;
+    const dashArray = feature.properties._dashArray;
+    const key = `${color}|${dashArray}`;
+    const current = groups.get(key) || { color, dashArray, totalKm: 0, count: 0 };
+
+    current.totalKm += feature.properties._lengthKm;
+    current.count += 1;
+    groups.set(key, current);
+  });
+
+  return Array.from(groups.values()).sort((a, b) => b.totalKm - a.totalKm);
+}
+
+function buildMergedGeoJSON(features) {
+  return {
+    type: 'FeatureCollection',
+    features,
+    metadata: {
+      exportedAt: new Date().toISOString(),
+      fileCount: state.fileNames.length,
+      featureCount: features.length
     }
   };
 }
@@ -447,16 +468,16 @@ function renderAll() {
   const bounds = [];
 
   state.features.forEach(feature => {
-    const type = feature.properties._lineType;
+    const color = feature.properties._color === 'unknown' ? '#94a3b8' : feature.properties._color;
     const latlngs = feature.geometry.coordinates.map(([lng, lat]) => [lat, lng]);
     const layer = L.polyline(latlngs, {
-      color: COLORS[type],
+      color,
       weight: 3,
-      dashArray: DASH[type],
-      opacity: 0.9
+      dashArray: feature.properties._dashArray === 'solid' ? null : feature.properties._dashArray,
+      opacity: Number(feature.properties._opacity) || 0.9
     }).addTo(map);
 
-    layer.bindPopup(`${labelForType(type)}<br>${feature.properties._lengthKm.toFixed(3)} km`);
+    layer.bindPopup(`${escapeHtml(feature.properties._color)} / ${escapeHtml(feature.properties._dashArray)}<br>${feature.properties._lengthKm.toFixed(3)} km`);
     state.mapLayers.push(layer);
     bounds.push(...latlngs);
   });
@@ -476,17 +497,32 @@ function clearMapLayers() {
 }
 
 function updateSummary() {
-  const totals = { solid: 0, dotted: 0, dashed: 0 };
+  const summaryList = document.getElementById('summaryList');
+  const groups = aggregateByColorAndDash(state.features);
+  const total = groups.reduce((sum, group) => sum + group.totalKm, 0);
 
-  state.features.forEach(feature => {
-    const type = feature.properties._lineType;
-    totals[type] += feature.properties._lengthKm;
-  });
+  if (!groups.length) {
+    summaryList.innerHTML = '<div class="summary-item">まだ集計結果はありません</div>';
+  } else {
+    summaryList.innerHTML = groups.map(group => {
+      const swatchColor = group.color === 'unknown' ? '#94a3b8' : escapeHtml(group.color);
+      const label = `color: ${escapeHtml(group.color)} / dash: ${escapeHtml(group.dashArray)}`;
+      return `
+        <div class="summary-item">
+          <div class="summary-top">
+            <div class="summary-label">
+              <span class="swatch" style="background:${swatchColor}"></span>
+              <span class="summary-key">${label}</span>
+            </div>
+            <span class="summary-value">${group.totalKm.toFixed(3)} km</span>
+          </div>
+          <div class="summary-meta">${group.count} 本</div>
+        </div>
+      `;
+    }).join('');
+  }
 
-  setText('stat-solid', `${totals.solid.toFixed(3)} km`);
-  setText('stat-dotted', `${totals.dotted.toFixed(3)} km`);
-  setText('stat-dashed', `${totals.dashed.toFixed(3)} km`);
-  setText('stat-total', `${(totals.solid + totals.dotted + totals.dashed).toFixed(3)} km`);
+  setText('statTotal', `${total.toFixed(3)} km`);
   setText('fileCount', String(state.fileNames.length));
   setText('featureCount', String(state.features.length));
 }
@@ -513,16 +549,7 @@ function updateButtons() {
 function exportMergedGeoJSON() {
   if (!state.features.length) return;
 
-  const merged = {
-    type: 'FeatureCollection',
-    features: state.features,
-    metadata: {
-      exportedAt: new Date().toISOString(),
-      fileCount: state.fileNames.length,
-      featureCount: state.features.length
-    }
-  };
-
+  const merged = buildMergedGeoJSON(state.features);
   const blob = new Blob([JSON.stringify(merged, null, 2)], { type: 'application/geo+json' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -540,7 +567,7 @@ function clearAll() {
   updateFileList();
   updateButtons();
   setStatus('GeoJSONを読み込んでください');
-  map.setView([35.681236, 139.767125], 12);
+  map.setView(INITIAL_VIEW, 12);
 }
 
 function setStatus(text) {
@@ -551,12 +578,8 @@ function setText(id, text) {
   document.getElementById(id).textContent = text;
 }
 
-function labelForType(type) {
-  return ({ solid: '実線', dotted: '点線', dashed: '破線' })[type] || '実線';
-}
-
 function escapeHtml(value) {
-  return value
+  return String(value)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
