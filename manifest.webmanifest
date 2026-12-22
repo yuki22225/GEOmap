@@ -1,0 +1,19 @@
+{
+  "name": "位置図作成",
+  "short_name": "位置図作成",
+  "description": "修繕したい箇所を地図に置き、位置図と写真を印刷・保存するツール",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0f766e",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ],
+  "file_handlers": [
+    { "action": "./", "accept": { "application/geo+json": [".geojson"] } }
+  ],
+  "launch_handler": { "client_mode": "navigate-new" }
+}

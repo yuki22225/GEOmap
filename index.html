@@ -3,588 +3,2130 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>GeoJSON集計マップ</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<title>位置図作成</title>
+<!-- アプリとしてインストールすると、.geojson をダブルクリックで開ける（PWA） -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0f766e">
+<link rel="icon" href="icons/icon-192.png">
+<!-- 職場で使うため、外部のプログラムは読み込まない（Leaflet は lib/ に同梱） -->
+<link rel="stylesheet" href="lib/leaflet/leaflet.css">
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap');
-
   :root {
     --bg: #f4f7fb;
-    --panel: rgba(255, 255, 255, 0.94);
+    --panel: #ffffff;
     --border: #d7e0ea;
     --text: #1f2937;
     --muted: #667085;
     --accent: #0f766e;
+    --accent-soft: #e6f4f2;
+    --warn: #b45309;
+    --sel: #f59e0b;
   }
 
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  .off { display: none !important; }   /* いまは見せない機能（消さずに隠している） */
 
   body {
     margin: 0;
-    min-height: 100vh;
-    font-family: 'Noto Sans JP', sans-serif;
-    color: var(--text);
-    background: linear-gradient(180deg, #eef4fb 0%, #f8fafc 100%);
-  }
-
-  .app {
-    display: grid;
-    grid-template-columns: 340px 1fr;
-    min-height: 100vh;
-  }
-
-  .sidebar {
-    overflow-y: auto;
-    padding: 20px;
-    background: var(--panel);
-    border-right: 1px solid var(--border);
-    backdrop-filter: blur(8px);
-  }
-
-  h1 {
-    margin: 0 0 8px;
-    font-size: 24px;
-  }
-
-  .lead {
-    margin: 0 0 18px;
-    color: var(--muted);
-    line-height: 1.6;
-    font-size: 14px;
-  }
-
-  .card {
-    margin-bottom: 14px;
-    padding: 16px;
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    background: #fff;
-    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
-  }
-
-  .card h2 {
-    margin: 0 0 12px;
-    font-size: 15px;
-  }
-
-  .actions {
-    display: grid;
-    gap: 10px;
-  }
-
-  .button,
-  .file-label {
-    display: inline-flex;
-    justify-content: center;
-    align-items: center;
-    width: 100%;
-    min-height: 42px;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    background: #fff;
-    color: var(--text);
-    font-size: 14px;
-    font-weight: 500;
-    cursor: pointer;
-    transition: 0.15s ease;
-    text-decoration: none;
-  }
-
-  .button:hover,
-  .file-label:hover {
-    color: var(--accent);
-    border-color: var(--accent);
-  }
-
-  .button.primary {
-    color: #fff;
-    background: var(--accent);
-    border-color: var(--accent);
-  }
-
-  .button.primary:hover {
-    color: #fff;
-    filter: brightness(0.96);
-  }
-
-  .button:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
-  }
-
-  input[type="file"] {
-    display: none;
-  }
-
-  .meta {
-    display: grid;
-    gap: 8px;
-    color: var(--muted);
-    font-size: 13px;
-  }
-
-  .summary-list,
-  .files {
-    display: grid;
-    gap: 8px;
-  }
-
-  .summary-item,
-  .file-item {
-    border: 1px solid #e8eef5;
-    border-radius: 10px;
-    background: #f8fafc;
-    padding: 10px 12px;
-  }
-
-  .summary-item {
-    display: grid;
-    gap: 6px;
-  }
-
-  .summary-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-  }
-
-  .summary-label {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-    font-size: 13px;
-    font-weight: 500;
-  }
-
-  .swatch {
-    width: 12px;
-    height: 12px;
-    border-radius: 999px;
-    border: 1px solid rgba(15, 23, 42, 0.15);
-    flex-shrink: 0;
-  }
-
-  .summary-key {
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-
-  .summary-value {
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
-
-  .summary-meta {
-    color: var(--muted);
-    font-size: 12px;
-  }
-
-  .total-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-    margin-top: 12px;
-    padding-top: 12px;
-    border-top: 1px solid #edf2f7;
-    font-weight: 700;
-  }
-
-  #map-wrap {
-    position: relative;
-    min-height: 100vh;
-  }
-
-  #map {
-    width: 100%;
     height: 100vh;
-    background: #dbeafe;
+    font-family: "Yu Gothic UI", "Yu Gothic", "Meiryo", sans-serif;
+    font-size: 14px;
+    color: var(--text);
+    background: var(--bg);
   }
 
-  .map-note {
-    position: absolute;
-    right: 16px;
-    bottom: 16px;
-    z-index: 500;
-    padding: 10px 12px;
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    background: rgba(255, 255, 255, 0.92);
-    color: var(--muted);
-    font-size: 12px;
-    backdrop-filter: blur(6px);
+  .app { display: grid; grid-template-columns: 360px 1fr; height: 100vh; }
+
+  .sidebar { overflow-y: auto; padding: 16px; background: var(--panel); border-right: 1px solid var(--border); }
+  h1 { margin: 0 0 4px; font-size: 20px; }
+  .lead { margin: 0 0 14px; color: var(--muted); line-height: 1.6; font-size: 12.5px; }
+
+  .card { margin-bottom: 12px; padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: #fff; }
+  .card h2 { margin: 0 0 10px; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+  .card h2 .sub { color: var(--muted); font-weight: 400; font-size: 12px; }
+
+  .actions { display: grid; gap: 8px; }
+  .button, .file-label {
+    display: inline-flex; justify-content: center; align-items: center; width: 100%; min-height: 38px;
+    border: 1px solid var(--border); border-radius: 9px; background: #fff; color: var(--text);
+    font: inherit; font-weight: 500; cursor: pointer; text-decoration: none;
+  }
+  .button:hover, .file-label:hover { color: var(--accent); border-color: var(--accent); }
+  .button.primary { color: #fff; background: var(--accent); border-color: var(--accent); }
+  .button.small { width: auto; min-height: 30px; padding: 0 10px; font-size: 12.5px; }
+  .button:disabled { opacity: 0.45; cursor: not-allowed; }
+  input[type="file"] { display: none; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  .meta { display: grid; gap: 4px; color: var(--muted); font-size: 12.5px; }
+  .dirty { color: var(--warn); font-weight: 700; }
+
+  /* 入力欄 */
+  .form { display: grid; gap: 10px; }
+  .hint:empty { display: none; }
+  .field { display: grid; gap: 4px; }
+  #photoPick .field { width: 100%; }
+  .pending { display: grid; gap: 10px; width: 100%; }
+  .pending-names { font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
+  .field > span { font-size: 12px; color: var(--muted); }
+  .field input, .field select, .field textarea {
+    font: inherit; width: 100%; padding: 6px 8px; border: 1px solid var(--border); border-radius: 7px; background: #fff; color: var(--text);
+  }
+  .field textarea { min-height: 64px; resize: vertical; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .with-add { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
+  .add-box { display: grid; grid-template-columns: 1fr auto auto; gap: 6px; margin-top: 4px; }
+  .hint { font-size: 11.5px; color: var(--muted); }
+  .kind-badge { font-size: 11px; padding: 1px 8px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+  .empty { color: var(--muted); font-size: 13px; }
+
+  /* 箇所の一覧 */
+  .items { display: grid; gap: 4px; max-height: 190px; overflow-y: auto; position: relative; }
+  .item { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; padding: 6px 8px; border: 1px solid #e8eef5; border-radius: 8px; background: #f8fafc; cursor: pointer; text-align: left; font: inherit; color: inherit; }
+  .item:hover { border-color: var(--accent); }
+  .item.sel { border-color: var(--sel); background: #fff7e6; }
+  .item .name { overflow-wrap: anywhere; }
+  .item .sub { color: var(--muted); font-size: 12px; white-space: nowrap; }
+
+  /* 線の形を直すための丸 */
+  .pin.leaflet-marker-draggable { cursor: grab; }
+  .map-label { background: none; border: 0; box-shadow: none; padding: 0; font-size: 12.5px; font-weight: 700; color: #111827;
+    text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff; white-space: nowrap; }
+  .map-label::before { display: none; }
+  .item-menu .leaflet-popup-content { margin: 8px; }
+  .item-menu .ops { display: flex; gap: 6px; }
+  .item-menu .button { width: auto; min-height: 34px; padding: 0 16px; }
+  .vtx { border-radius: 99px; background: #fff; border: 3px solid var(--sel); box-sizing: border-box; cursor: move; }
+  .vtx.mid { border-width: 2px; opacity: .65; }
+
+  /* 色・線種ごとの集計（元の機能） */
+  .summary-list { display: grid; gap: 6px; }
+  .summary-item { display: flex; justify-content: space-between; gap: 10px; padding: 8px 10px; border: 1px solid #e8eef5; border-radius: 8px; background: #f8fafc; font-size: 12.5px; }
+  .swatch { width: 12px; height: 12px; border-radius: 99px; display: inline-block; vertical-align: -1px; margin-right: 6px; border: 1px solid rgba(0,0,0,.15); }
+  .total-row { display: flex; justify-content: space-between; margin-top: 8px; padding-top: 8px; border-top: 1px solid #edf2f7; font-weight: 700; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  #map-wrap { position: relative; }
+  #map { position: absolute; inset: 0; background: #e5ecf3; }
+  #map.drawing { cursor: crosshair; }
+
+  /* 地図の上の描画ボタン */
+  .toolbar { position: absolute; top: 10px; left: 56px; z-index: 900; display: flex; gap: 6px; align-items: center; flex-wrap: wrap;
+    background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 6px 8px; box-shadow: 0 2px 8px rgba(0,0,0,.12); max-width: calc(100% - 80px); }
+  .toolbar .button { width: auto; min-height: 32px; padding: 0 12px; }
+  .toolbar .button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .toolbar .msg { font-size: 12.5px; color: var(--muted); }
+  .toolbar .sep { width: 1px; height: 22px; background: var(--border); margin: 0 2px; }
+
+  /* 集計表 */
+  .agg-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+  .agg-wrap { overflow-x: auto; }
+  .agg { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .agg th, .agg td { padding: 5px 6px; border-bottom: 1px solid #edf2f7; text-align: right; white-space: nowrap; }
+  .agg th:first-child, .agg td:first-child { text-align: left; position: sticky; left: 0; background: #fff; }
+  .agg thead th:first-child { background: #f8fafc; }
+  .agg thead th { color: var(--muted); font-weight: 700; background: #f8fafc; }
+  .agg tr.total td { font-weight: 700; border-top: 2px solid var(--border); }
+  .agg .cnt { color: var(--muted); font-size: 11px; display: block; }
+  .button.danger { color: #b42318; }
+  /* タグ */
+  .town { padding: 6px 8px; border: 1px dashed var(--border); border-radius: 7px; background: #f8fafc; min-height: 34px; font-size: 13px; }
+
+  /* 地図の凡例 */
+  .legend { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; box-shadow: 0 2px 8px rgba(0,0,0,.12); font-size: 12.5px; line-height: 1.8; min-width: 150px; }
+  .legend b { display: block; margin-bottom: 2px; }
+  .legend .lg { display: flex; align-items: center; gap: 6px; }
+  .legend .lg .n { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; padding-left: 10px; }
+  .legend .sym { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.2); flex-shrink: 0; }
+  .legend .sym.line { width: 18px; height: 4px; border-radius: 2px; border: 0; box-shadow: none; }
+  .legend hr { border: 0; border-top: 1px solid #edf2f7; margin: 4px 0; }
+  .legend .pin-s svg { width: 12px; height: 17px; display: block; }
+  .icons { display: grid; grid-template-columns: repeat(9, 1fr); gap: 3px; }
+  .icons button { display: grid; place-items: center; height: 38px; padding: 3px; border: 1px solid var(--border); border-radius: 7px; background: #fff; cursor: pointer; }
+  .icons button:hover { border-color: var(--accent); }
+  .icons button.on { border: 2px solid var(--accent); background: var(--accent-soft); }
+  .icons svg { width: 100%; height: 24px; display: block; }
+  .pin { background: none; border: 0; }
+  .pin svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
+  .toolbar select { font: inherit; font-size: 12.5px; padding: 4px 6px; border: 1px solid var(--border); border-radius: 7px; }
+
+  /* 写真 */
+  .pgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; max-height: 330px; overflow-y: auto; margin-top: 8px; }
+  .pthumb { position: relative; border: 1px solid #e8eef5; border-radius: 8px; overflow: hidden; background: #f1f5f9; }
+  .pthumb.linked { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+  .pthumb img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; cursor: zoom-in; background: #e2e8f0; }
+  .pthumb .pname { font-size: 10.5px; padding: 2px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pthumb .pdist { position: absolute; left: 3px; top: 3px; font-size: 10px; background: rgba(15,23,42,.7); color: #fff; padding: 0 4px; border-radius: 4px; }
+  .pthumb .padd { position: absolute; right: 3px; top: 3px; width: 24px; height: 24px; border-radius: 50%; border: 0; background: var(--accent); color: #fff; font-size: 16px; line-height: 1; cursor: pointer; }
+  .pthumb .padd:disabled { background: #94a3b8; cursor: not-allowed; }
+  .linked-list { display: grid; gap: 6px; }
+  .lp { display: grid; grid-template-columns: 72px 1fr auto; gap: 8px; align-items: start; padding: 6px; border: 1px solid #e8eef5; border-radius: 8px; background: #f8fafc; }
+  .lp img { width: 72px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 4px; background: #e2e8f0; cursor: zoom-in; }
+  .lp .nofile { width: 72px; aspect-ratio: 4 / 3; display: grid; place-items: center; font-size: 10px; color: var(--muted); background: #e2e8f0; border-radius: 4px; text-align: center; }
+  .lp .fn { font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
+  .lp input { font: inherit; font-size: 12.5px; width: 100%; padding: 4px 6px; border: 1px solid var(--border); border-radius: 6px; margin-top: 3px; }
+  .lp .ops { display: grid; gap: 3px; }
+  .lp .ops button { width: 26px; height: 24px; padding: 0; font-size: 12px; border: 1px solid var(--border); border-radius: 5px; background: #fff; cursor: pointer; }
+  .lp .ops button[data-rm] { color: #dc2626; border-color: #fca5a5; font-weight: 700; }
+
+  /* 写真の拡大表示 */
+  .viewer { position: fixed; inset: 0; z-index: 2000; background: rgba(15, 23, 42, .85); display: grid; place-items: center; padding: 20px; }
+  .viewer-box { background: #fff; border-radius: 12px; padding: 12px; max-width: min(1100px, 96vw); max-height: 94vh; display: grid; gap: 8px; }
+  .save-box { width: min(380px, 94vw); gap: 14px; padding: 18px; }
+  .lock-box b { font-size: 15px; }
+  .lock-box .ops { display: grid; gap: 8px; }
+  /* ほかの人が編集中のファイルを見るだけで開いたとき */
+  .read-only #drawPointBtn, .read-only #drawLineBtn, .read-only #photoCard { display: none; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .seg input { position: absolute; opacity: 0; }
+  .seg span { display: grid; place-items: center; min-height: 48px; border: 1px solid var(--border); border-radius: 9px; font-weight: 700; cursor: pointer; }
+  .seg input:checked + span { border: 2px solid var(--accent); background: var(--accent-soft); color: var(--accent); }
+  .seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .save-name { display: flex; align-items: center; gap: 6px; }
+  .save-name input { font: inherit; flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: 7px; }
+  .save-name span { color: var(--muted); min-width: 66px; }
+  .viewer-box img { max-width: 100%; max-height: 74vh; object-fit: contain; margin: 0 auto; display: block; }
+  .viewer-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12.5px; }
+  .viewer-bar .grow { flex: 1; color: var(--muted); overflow-wrap: anywhere; }
+
+  /* ===== 印刷 ===== */
+  .print-view { position: fixed; inset: 0; z-index: 1500; background: #e5e7eb; display: grid; grid-template-rows: auto 1fr; }
+  .print-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 10px 16px; background: #fff; border-bottom: 1px solid var(--border); }
+  .print-bar select { font: inherit; padding: 5px 8px; border: 1px solid var(--border); border-radius: 7px; }
+  .print-bar .button { width: auto; padding: 0 14px; min-height: 34px; }
+  .print-bar .grow { flex: 1; color: var(--muted); font-size: 12.5px; }
+  .print-scroll { overflow: auto; padding: 20px; }
+  /* A4 縦。画面でも印刷でも同じ寸法（mm）で組む */
+  .sheet { width: 210mm; height: 297mm; margin: 0 auto; background: #fff; box-shadow: 0 4px 20px rgba(0,0,0,.18); padding: 12mm; display: flex; flex-direction: column; gap: 4mm; color: #111; font-size: 10pt; }
+  .sheet h3 { margin: 0; font-size: 15pt; display: flex; align-items: center; gap: 3mm; }
+  .sheet h3 .dot { width: 5mm; height: 5mm; border-radius: 50%; display: inline-block; }
+  .sheet .date { margin-left: auto; font-size: 9pt; font-weight: 400; color: #444; }
+  .sheet table { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
+  .sheet th, .sheet td { border: 0.3mm solid #999; padding: 1.5mm 2mm; text-align: left; vertical-align: top; }
+  .sheet th { width: 22mm; background: #f1f5f9; font-weight: 700; }
+  .sheet td.memo { white-space: pre-wrap; }
+  .sheet .pmap { border: 0.3mm solid #999; flex: 1 1 auto; min-height: 60mm; }
+  .sheet .pmap .leaflet-control-attribution { font-size: 7pt; }
+  .sheet .photos { display: grid; gap: 3mm; }
+  .sheet .slot { display: flex; flex-direction: column; gap: 1mm; min-height: 0; }
+  .sheet .slot .ph { flex: 1; min-height: 0; border: 0.3mm solid #999; background: #f8fafc; display: grid; place-items: center; overflow: hidden; cursor: grab; }
+  .sheet .slot .ph img { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
+  .sheet .slot .ph.over { outline: 1mm dashed var(--accent); }
+  .sheet .slot .ph .none { color: #888; font-size: 9pt; }
+  .sheet .slot .cap { font-size: 9pt; min-height: 4mm; }
+  .sheet.photo-page.n1 .slot .ph { border: 0; background: none; }   /* 1枚ずつのときは枠なし */
+  .sheet .foot { font-size: 7.5pt; color: #555; display: flex; justify-content: space-between; }
+  /* レイアウトごとの高さの配分 */
+  .sheet.l2 .pmap { flex-basis: 105mm; } .sheet.l2 .photos { grid-template-columns: 1fr 1fr; height: 72mm; }
+  .sheet.l4 .pmap { flex-basis: 80mm; }  .sheet.l4 .photos { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; height: 128mm; }
+  .sheet.p2 .photos, .sheet.p1 .photos { display: none; }
+  /* 写真だけのページ（2アップ・1枚ずつ） */
+  .print-scroll { display: grid; gap: 8mm; justify-content: center; }
+  #photoPages { display: contents; }
+  .sheet .phead { display: flex; gap: 4mm; align-items: baseline; font-size: 11pt; font-weight: 700; border-bottom: 0.4mm solid #333; padding-bottom: 1.5mm; }
+  .sheet .phead .date { font-weight: 400; }
+  .sheet.photo-page .photos { display: grid; flex: 1; min-height: 0; grid-template-columns: 1fr; gap: 6mm; }
+  .sheet.photo-page.n2 .photos { grid-template-rows: 1fr 1fr; }
+
+  @page { size: A4 portrait; margin: 0; }
+  @media print {
+    body { background: #fff; height: auto; }
+    .app, .viewer, .print-bar { display: none !important; }
+    .print-view { position: static; display: block; background: #fff; }
+    .print-scroll { padding: 0; overflow: visible; }
+    .print-scroll { display: block; }
+    .sheet { box-shadow: none; margin: 0; }
+    .sheet.photo-page { break-before: page; }
+    .sheet .leaflet-control-zoom { display: none; }
+    .sheet .slot .ph.over { outline: none; }
   }
 
   @media (max-width: 900px) {
-    .app {
-      grid-template-columns: 1fr;
-    }
-
-    .sidebar {
-      border-right: none;
-      border-bottom: 1px solid var(--border);
-    }
-
-    #map,
-    #map-wrap {
-      min-height: 60vh;
-      height: 60vh;
-    }
+    .app { grid-template-columns: 1fr; grid-template-rows: auto 60vh; height: auto; }
+    #map-wrap { height: 60vh; }
   }
 </style>
 </head>
 <body>
 <div class="app">
   <aside class="sidebar">
-    <h1>GeoJSON集計マップ</h1>
-    <p class="lead">地理院地図を背景に、GeoJSON の線データを読み込みます。`_color` と `_dashArray` ごとの総距離を集計し、複数ファイルを 1 つの GeoJSON に合成して書き出せます。</p>
+    <h1>位置図作成</h1>
+    <div class="meta" style="margin-bottom:10px">
+      <!-- うまくいかなかったときのお知らせだけが出る -->
+      <div id="statusText"></div>
+    </div>
 
-    <section class="card">
-      <h2>ファイル操作</h2>
+    <!-- いまは見せない（あとで使うかもしれないので、消さずに隠している） -->
+    <section class="card off">
+      <h2>ファイル</h2>
       <div class="actions">
-        <label class="file-label">
-          GeoJSONを追加
+        <label class="file-label">GeoJSONを読み込む（複数可）
           <input type="file" id="fileInput" accept=".geojson,.json" multiple>
         </label>
-        <button class="button primary" id="exportBtn" type="button" disabled>合成GeoJSONを書き出す</button>
-        <button class="button" id="clearBtn" type="button" disabled>読み込み結果をクリア</button>
+        <button class="button primary" id="exportBtn" type="button" disabled>GeoJSONで保存</button>
+        <button class="button" id="clearBtn" type="button" disabled>すべて閉じる</button>
+      </div>
+      <div class="meta" style="margin-top:10px">
+        <div>読み込んだファイル：<strong id="fileCount">0</strong>　箇所：<strong id="featureCount">0</strong>（点 <span id="pointCount">0</span>・線 <span id="lineCount">0</span>）</div>
       </div>
     </section>
 
-    <section class="card">
-      <h2>距離集計</h2>
-      <div class="summary-list" id="summaryList">
-        <div class="summary-item">まだ集計結果はありません</div>
-      </div>
-      <div class="total-row">
-        <span>全体合計</span>
-        <span id="statTotal">0.000 km</span>
-      </div>
+
+    <!-- いまは見せない（ピンをタップすれば編集できるため）。戻すときは off を外す -->
+    <section class="card off" id="itemsCard" hidden>
+      <h2>アイコン</h2>
+      <div class="items" id="items"></div>
     </section>
 
-    <section class="card">
-      <h2>読み込み状況</h2>
-      <div class="meta">
-        <div>ファイル数: <strong id="fileCount">0</strong></div>
-        <div>LineString数: <strong id="featureCount">0</strong></div>
-        <div>状態: <strong id="statusText">GeoJSONを読み込んでください</strong></div>
-      </div>
+    <section class="card" id="infoCard" hidden>
+      <h2>箇所の情報 <span class="kind-badge" id="kindBadge" hidden></span></h2>
+      <div id="formEmpty" class="empty">地図の点や線、または下の一覧を押すと、ここに入力欄が出ます。</div>
+      <form class="form" id="form" hidden autocomplete="off">
+        <label class="field"><span>凡例</span><input type="text" id="f-name" list="legendList"></label>
+        <datalist id="legendList"></datalist>
+
+        <div class="field" id="iconField"><span>アイコン</span><div class="icons" id="iconPick"></div></div>
+
+        <div class="row2">
+          <label class="field"><span>道路種別</span><select id="f-roadtype"></select></label>
+          <div class="field">
+            <span>路線</span>
+            <div class="with-add">
+              <select id="f-route"></select>
+              <button type="button" class="button small" id="routeAddBtn" title="路線を追加">＋</button>
+            </div>
+          </div>
+        </div>
+        <div class="add-box" id="routeAddBox" hidden>
+          <input type="text" id="routeAddInput">
+          <button type="button" class="button small primary" id="routeAddOk">追加</button>
+          <button type="button" class="button small" id="routeAddCancel">やめる</button>
+        </div>
+
+        <label class="field"><span>タグ</span><select id="f-tag"></select></label>
+
+        <div class="row2">
+          <div class="field"><span>地域</span><div class="town" id="f-area">—</div></div>
+          <div class="field"><span>町名</span><div class="town" id="f-town">—</div></div>
+        </div>
+        <div class="hint" id="lengthHint"></div>
+
+        <label class="field"><span>備考</span><textarea id="f-memo"></textarea></label>
+        <div class="field">
+          <span>登録した写真 <b id="linkedCount">0</b> 枚</span>
+          <div class="linked-list" id="linkedList"></div>
+          <button type="button" class="button" id="addPhotoBtn">写真を追加</button>
+          <input type="file" id="addPhotoInput" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple hidden>
+          <div class="pending" id="addPendingBox" hidden>
+            <div class="pending-names" id="addPendingNames"></div>
+            <label class="field"><span>パス</span><input type="text" id="addPhotoDir" autocomplete="off"></label>
+            <button type="button" class="button primary" id="addCommitBtn">決定</button>
+          </div>
+        </div>
+        <div class="actions">
+          <div class="row2">
+            <button type="button" class="button" id="printBtnSide" title="選んでいる箇所を印刷">印刷</button>
+            <button type="button" class="button primary" id="saveBtnSide" title="この箇所の内容を確定">確定</button>
+          </div>
+        </div>
+      </form>
     </section>
 
-    <section class="card">
-      <h2>読み込み済みファイル</h2>
-      <div class="files" id="fileList">
-        <div class="file-item">まだファイルはありません</div>
+    <section class="card" id="photoCard">
+      <h2 id="photoTitle">写真から作成</h2>
+      <div class="actions" id="photoPick">
+        <button type="button" class="button" id="pickFilesBtn">ファイルを選択</button>
+        <label class="file-label" id="filesInputLabel" hidden>ファイルを選択
+          <input type="file" id="filesInput" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple>
+        </label>
+        <!-- 選んだ写真は決定で箇所になる -->
+        <div class="pending" id="pendingBox">
+          <div class="pending-names" id="pendingNames" hidden></div>
+          <label class="field"><span>パス</span><input type="text" id="photoDir" autocomplete="off"></label>
+          <button type="button" class="button" id="commitPhotosBtn" disabled>決定</button>
+        </div>
+        <!-- いまは見せない -->
+        <button type="button" class="button small off" id="clearPhotosBtn" hidden>一覧を空にする</button>
       </div>
+      <!-- 読み込めない写真があるときのお知らせだけが出る -->
+      <div class="meta" style="margin-top:8px" id="photoMeta"></div>
+      <label class="chk off" id="photoMapToggleBox">
+        <input type="checkbox" id="photoMapToggle" checked> 撮影場所を地図に出す
+      </label>
+      <div class="pgrid" id="photoGrid" hidden></div>
+    </section>
+
+    <section class="card off">
+      <h2>延長の集計 <span class="sub">箇所数と延長の合計</span></h2>
+      <div class="agg-controls">
+        <label class="field"><span>まとめる単位</span><select id="aggRow"></select></label>
+        <label class="field"><span>かけ合わせる（任意）</span><select id="aggCol"></select></label>
+      </div>
+      <div class="agg-wrap" id="aggTable"><div class="empty">まだ箇所はありません</div></div>
+      <div style="margin-top:8px"><button type="button" class="button small" id="aggCsvBtn" disabled>この表をCSVで保存</button></div>
+    </section>
+
+    <section class="card off">
+      <h2>色・線種ごとの延長 <span class="sub">地理院地図の作図の線</span></h2>
+      <div class="summary-list" id="summaryList"><div class="empty">まだ集計結果はありません</div></div>
+      <div class="total-row"><span>線の合計</span><span id="statTotal" class="num">0.000 km</span></div>
     </section>
   </aside>
 
   <main id="map-wrap">
     <div id="map"></div>
-    <div class="map-note">ベースマップは地理院地図です。取得に失敗したときだけ OpenStreetMap に切り替えます。</div>
+    <div class="toolbar">
+      <button type="button" class="button" id="openBtn" title="GeoJSON を開く">開く</button>
+      <button type="button" class="button primary" id="saveBtn" disabled>保存</button>
+      <!-- 印刷は左の「この箇所を印刷」に移した。ここのボタンは隠している -->
+      <button type="button" class="button off" id="printBtn" title="選んでいる箇所を印刷" disabled>印刷</button>
+      <span class="sep"></span>
+      <button type="button" class="button" id="drawPointBtn">点を置く</button>
+      <button type="button" class="button" id="drawLineBtn">線を描く</button>
+      <button type="button" class="button" id="undoBtn" hidden>1つ戻す</button>
+      <button type="button" class="button primary" id="finishBtn" hidden>描き終わる</button>
+      <button type="button" class="button" id="cancelBtn" hidden>やめる</button>
+      <span class="msg" id="drawMsg"></span>
+      <label class="msg" style="margin-left:6px">色分け <select id="colorMode"></select></label>
+    </div>
   </main>
 </div>
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-<script src="https://cdn.jsdelivr.net/npm/@turf/turf@6/turf.min.js"></script>
+<!-- 保存：形式と名前を決めると、ダウンロードに入る -->
+<div class="viewer" id="saveView" hidden>
+  <form class="viewer-box save-box" id="saveForm" autocomplete="off">
+    <div class="seg">
+      <label><input type="radio" name="fmt" value="geojson" checked><span>GeoJSON</span></label>
+      <label><input type="radio" name="fmt" value="kml"><span>KML</span></label>
+    </div>
+    <label class="save-name"><input type="text" id="saveName" aria-label="ファイル名"><span id="saveExt">.geojson</span></label>
+    <div class="row2">
+      <button type="button" class="button" id="saveCancel">キャンセル</button>
+      <button type="submit" class="button primary">保存</button>
+    </div>
+  </form>
+</div>
+
+<!-- ほかの人が編集中のファイルを開こうとしたとき -->
+<div class="viewer" id="lockView" hidden>
+  <div class="viewer-box save-box lock-box">
+    <b id="lockText"></b>
+    <div class="ops">
+      <button type="button" class="button primary" data-a="view">見るだけで開く</button>
+      <button type="button" class="button" data-a="clear">目印を消して開く</button>
+      <button type="button" class="button" data-a="">やめる</button>
+    </div>
+  </div>
+</div>
+
+<div class="viewer" id="viewer" hidden>
+  <div class="viewer-box">
+    <img id="viewerImg" alt="">
+    <div class="viewer-bar">
+      <span class="grow" id="viewerInfo"></span>
+      <button type="button" class="button small" id="viewerCreate">この写真の場所に箇所を作る</button>
+      <button type="button" class="button small primary" id="viewerLink">この箇所に登録</button>
+      <button type="button" class="button small" id="viewerClose">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<div class="print-view" id="printView" hidden>
+  <div class="print-bar">
+    <b>印刷</b>
+    <label>レイアウト
+      <select id="printLayout">
+        <option value="l2">位置図＋写真2枚</option>
+        <option value="p2">位置図1枚＋写真2アップ</option>
+        <option value="p1">位置図1枚＋写真1枚ずつ</option>
+      </select>
+    </label>
+    <span class="grow"></span>
+    <button type="button" class="button primary" id="printGo">印刷する</button>
+    <button type="button" class="button" id="printClose">閉じる</button>
+  </div>
+  <div class="print-scroll" id="printPages"><div class="sheet" id="sheet"></div><div id="photoPages"></div></div>
+</div>
+
+<script src="lib/leaflet/leaflet.js"></script>
+<script src="lib/data/shobara_towns.js"></script>
 <script>
-const INITIAL_VIEW = [35.681236, 139.767125];
+// ===== 選択肢 =====
+const ROAD_TYPES = ['国道', '主要県道', '一般県道'];
+// 庄原市内の路線（令和3年度 道路交通センサス 箇所別基本表の庄原市分より）。足りない路線は画面で追加できる
+const DEFAULT_ROUTES = {
+  国道: ['182号', '183号', '314号', '432号'],
+  主要県道: ['三原東城線', '三次庄原線', '三次高野線', '三良坂総領線', '庄原作木線', '庄原東城線', '新市七曲西城線', '東城西城線', '甲山甲奴上市線', '西城比和線', '足立東城線'],
+  一般県道: ['七塚三良坂線', '三坂手入線', '下千鳥小奴可停車場線', '下門田泉吉田線', '中迫川北線', '中領家庄原線', '備後八幡停車場線', '備後落合停車場線',
+    '備後西城停車場線', '内堀備後八幡停車場線', '原谷神石線', '大野部東城線', '奥出雲高野線', '始終森線', '実留山内線', '実留春田線', '小奴可停車場線',
+    '山内停車場線', '川北七塚線', '庄原停車場線', '庄原新市線', '新市三次線', '東城停車場線', '植木三坂線', '比婆山公園森脇線', '比婆山公園線',
+    '比婆山県民の森線', '油木小奴可線', '道後山停車場線', '道後山公園線', '金田平和線', '高停車場線', '高光総領線'],
+};
+const AREAS = ['その他（旧市内）', '西城', '東城', '高野', '比和', '口和', '総領'];   // 庄原市
+// 町名の頭に付く旧町名から、地域を決める（それ以外は旧市内）
+const AREA_PREFIX = [['西城町', '西城'], ['東城町', '東城'], ['高野町', '高野'], ['比和町', '比和'], ['口和町', '口和'], ['総領町', '総領']];
+
+// GeoJSON の properties に書く項目名
+// 凡例は文字で入れる。地域・町名は位置から自動。延長は線から自動で計算する（入力欄はない）
+const P = { name: '凡例', route: '路線名', roadtype: '道路種別', area: '地域', length: '延長_m', memo: '備考' };
+const TOWN = '町名';     // 位置から自動で取得する（入力欄はない）
+const TAG = 'タグ';      // ['切削オーバーレイ', ...]。付けなくてもよい
+const TAGS = ['切削オーバーレイ', 'オーバーレイ', '支障木', '側溝清掃', 'その他'];   // タグの選択肢
+const PHOTOS = '写真';   // [{ ファイル: 写真のファイル名, 説明: '', パス: 写真の場所＋ファイル名（入れたときだけ） }]
+
+const INITIAL_VIEW = [34.857, 133.017];   // 庄原市
+const ROUTE_STORE = 'geomap-routes-v2';   // 画面で追加した路線（道路種別ごと）
 
 const state = {
-  features: [],
+  items: [],          // { id, feature, kind: 'point'|'line', layer }
   fileNames: [],
-  mapLayers: []
+  routes: loadRoutes(),
+  selectedId: null,
+  dirty: false,
+  nextId: 1,
 };
 
-const map = L.map('map', { zoomControl: true }).setView(INITIAL_VIEW, 12);
-
+// ===== 地図 =====
+const map = L.map('map', { zoomControl: true }).setView(INITIAL_VIEW, 11);
 const gsiLayer = L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png', {
   attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank">地理院タイル</a>',
-  maxZoom: 18
-});
-
-const osmLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>',
-  maxZoom: 19
-});
-
-gsiLayer.on('tileerror', () => {
-  if (!map.hasLayer(osmLayer)) {
-    map.removeLayer(gsiLayer);
-    osmLayer.addTo(map);
-  }
-});
-
-gsiLayer.addTo(map);
-window.addEventListener('load', () => map.invalidateSize());
+  maxZoom: 18,
+}).addTo(map);
 window.addEventListener('resize', () => map.invalidateSize());
 
+// ===== 選択肢の準備 =====
+function fillSelect(el, values, labels = {}) {
+  el.innerHTML = '<option value=""></option>' + values.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(labels[v] || v)}</option>`).join('');
+}
+fillSelect(document.getElementById('f-roadtype'), ROAD_TYPES);
+renderRouteOptions();
+
+// 路線の選択肢 = 最初から入っている路線 ＋ 画面で追加した路線（道路種別ごと）
+function loadRoutes() {
+  const r = {};
+  let added = {};
+  try { added = JSON.parse(localStorage.getItem(ROUTE_STORE)) || {}; } catch { /* 読めなければ最初の一覧だけ */ }
+  ROAD_TYPES.forEach(t => { r[t] = [...new Set([...DEFAULT_ROUTES[t], ...(added[t] || [])])]; });
+  return r;
+}
+function saveRoutes() {
+  const added = {};
+  ROAD_TYPES.forEach(t => { added[t] = state.routes[t].filter(n => !DEFAULT_ROUTES[t].includes(n)); });
+  try { localStorage.setItem(ROUTE_STORE, JSON.stringify(added)); } catch { /* 保存できなくても動く */ }
+}
+function addRoutes(type, names) {
+  if (!state.routes[type]) return;
+  let added = false;
+  names.forEach(n => { n = String(n || '').trim(); if (n && !state.routes[type].includes(n)) { state.routes[type].push(n); added = true; } });
+  if (added) { saveRoutes(); renderRouteOptions(); }
+}
+// 選んでいる道路種別の路線だけを選択肢にする
+function renderRouteOptions() {
+  const el = document.getElementById('f-route');
+  const type = document.getElementById('f-roadtype').value;
+  const cur = el.value;
+  const list = type ? [...state.routes[type]] : [];
+  if (cur && !list.includes(cur)) list.push(cur);   // 一覧にない古い値も消さずに見せる
+  fillSelect(el, list);
+  el.value = cur;
+  el.disabled = !type;
+}
+
+// ===== 読み込み =====
 document.getElementById('fileInput').addEventListener('change', handleFiles);
-document.getElementById('exportBtn').addEventListener('click', exportMergedGeoJSON);
+// 地図の上の「開く」「保存」
+document.getElementById('openBtn').onclick = openFiles;
+document.getElementById('saveBtn').onclick = openSave;
+document.getElementById('saveBtnSide').onclick = () => { closeForm(); setPhotoMeta(''); };   // 入力はすぐ反映しているので、確定して入力欄を閉じるだけ
+document.getElementById('exportBtn').addEventListener('click', openSave);
 document.getElementById('clearBtn').addEventListener('click', clearAll);
 
 function handleFiles(event) {
   const files = Array.from(event.target.files || []);
   if (!files.length) return;
-
+  if (doc.handle) { releaseLock(); unbindDoc(); }
   Promise.all(files.map(readGeoJSON))
-    .then(results => {
-      let addedCount = 0;
-
-      results.forEach(({ name, geojson }) => {
-        const features = extractLineFeatures(geojson, name);
-        state.features.push(...features);
-        state.fileNames.push(name);
-        addedCount += features.length;
-      });
-
-      renderAll();
-      setStatus(addedCount > 0 ? `${addedCount} 本の線を追加しました` : '線データは見つかりませんでした');
-    })
+    .then(loadGeoJSONResults)
     .catch(error => {
-      setStatus('読み込みに失敗しました');
-      alert(`GeoJSON の読み込みに失敗しました: ${error.message}`);
+      setStatus('読み込みに失敗しました：' + error.message);
     })
-    .finally(() => {
-      event.target.value = '';
-    });
+    .finally(() => { event.target.value = ''; });
+}
+
+// 読み込んだ GeoJSON（{ name, geojson } の並び）を箇所として取り込む
+function loadGeoJSONResults(results) {
+  let added = 0, skipped = 0;
+  results.forEach(({ name, geojson }) => {
+    // 前にこの画面で保存したファイルなら、路線の選択肢も取り込む
+    const saved = geojson.metadata && geojson.metadata.選択肢;
+    if (saved && saved.路線 && typeof saved.路線 === 'object') ROAD_TYPES.forEach(t => addRoutes(t, saved.路線[t] || []));
+    if (state.items.length) markDirty();   // ほかの箇所に足して開いたときは、まだ保存していない状態になる
+    const before = state.items.length;
+    const r = addFeatures(geojson, name);
+    state.items.slice(before).forEach(takeOutPhotos);
+    added += r.added; skipped += r.skipped;
+    state.fileNames.push(name);
+  });
+  // 読み込んだ箇所に入っていた路線も、選択肢に足す
+  state.items.forEach(it => { const p = it.feature.properties; if (p[P.route]) addRoutes(p[P.roadtype], [p[P.route]]); });
+  renderAll(true);
+  afterPhotosChanged();
+  setStatus(skipped ? `点・線以外の ${skipped} 件は表示していません` : '');
+  return added;
 }
 
 function readGeoJSON(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
-      try {
-        resolve({ name: file.name, geojson: JSON.parse(reader.result) });
-      } catch (error) {
-        reject(error);
-      }
+      try { resolve({ name: file.name, geojson: JSON.parse(reader.result) }); }
+      catch { reject(new Error(`${file.name} は GeoJSON として読めませんでした`)); }
     };
     reader.onerror = () => reject(reader.error || new Error('ファイルを読めませんでした'));
     reader.readAsText(file, 'UTF-8');
   });
 }
 
-function extractLineFeatures(input, sourceName) {
-  const features = input.type === 'FeatureCollection'
-    ? input.features
-    : input.type === 'Feature'
-      ? [input]
-      : [];
-
-  const lines = [];
-
-  features.forEach(feature => {
-    if (!feature || !feature.geometry) return;
-
-    const properties = feature.properties || {};
-    const geometry = feature.geometry;
-
-    if (geometry.type === 'LineString' && isValidLine(geometry.coordinates)) {
-      lines.push(createLineFeature(geometry.coordinates, properties, sourceName));
-    }
-
-    if (geometry.type === 'MultiLineString' && Array.isArray(geometry.coordinates)) {
-      geometry.coordinates.forEach(coords => {
-        if (isValidLine(coords)) {
-          lines.push(createLineFeature(coords, properties, sourceName));
-        }
-      });
-    }
+function addFeatures(input, sourceName) {
+  const features = input.type === 'FeatureCollection' ? input.features : input.type === 'Feature' ? [input] : [];
+  let added = 0, skipped = 0;
+  features.forEach(f => {
+    if (!f || !f.geometry) { skipped++; return; }
+    const t = f.geometry.type;
+    const kind = (t === 'Point' || t === 'MultiPoint') ? 'point' : (t === 'LineString' || t === 'MultiLineString') ? 'line' : null;
+    if (!kind) { skipped++; return; }
+    const feature = { type: 'Feature', properties: importProperties(f), geometry: f.geometry };
+    if (!feature.properties._sourceFile) feature.properties._sourceFile = sourceName;
+    const item = { id: state.nextId++, feature, kind, layer: null };
+    assignTown(item);   // 町名・地域は、読み込むたびに位置から取り直す
+    state.items.push(item);
+    added++;
   });
-
-  return lines;
+  return { added, skipped };
 }
 
-function createLineFeature(coords, properties, sourceName) {
-  const style = normalizeStyle(properties);
-
-  return {
-    type: 'Feature',
-    properties: {
-      ...properties,
-      sourceFile: sourceName,
-      _color: style.color,
-      _dashArray: style.dashArray,
-      _lengthKm: turf.length(turf.lineString(coords), { units: 'kilometers' })
-    },
-    geometry: {
-      type: 'LineString',
-      coordinates: coords
-    }
-  };
+// ===== 町名の自動取得（庄原市の町丁目の区域から。ネットには問い合わせない） =====
+const TOWNS = (window.SHOBARA_TOWNS?.features || []).map(f => {
+  const polys = f.t === 'Polygon' ? [f.c] : f.c;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  polys.forEach(p => p[0].forEach(([x, y]) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }));
+  return { name: f.n, polys, box: [x0, y0, x1, y1] };
+});
+function inRing(x, y, r) {
+  let c = false;
+  for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+    const [xi, yi] = r[i], [xj, yj] = r[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c;
+  }
+  return c;
+}
+function townAt([x, y]) {
+  for (const t of TOWNS) {
+    const [x0, y0, x1, y1] = t.box;
+    if (x < x0 || x > x1 || y < y0 || y > y1) continue;
+    if (t.polys.some(p => inRing(x, y, p[0]) && !p.slice(1).some(h => inRing(x, y, h)))) return t.name;
+  }
+  return null;
+}
+// 箇所の代表の位置：点ならその点、線なら線の真ん中（長さの半分の地点）
+function representativePoint(g) {
+  if (g.type === 'Point') return g.coordinates;
+  if (g.type === 'MultiPoint') return g.coordinates[0];
+  const cs = g.type === 'LineString' ? g.coordinates : g.coordinates.flat();
+  let half = cs.slice(1).reduce((s, c, i) => s + haversine(cs[i], c), 0) / 2;
+  for (let i = 1; i < cs.length; i++) {
+    const d = haversine(cs[i - 1], cs[i]);
+    if (half <= d) { const t = d ? half / d : 0; return [cs[i - 1][0] + (cs[i][0] - cs[i - 1][0]) * t, cs[i - 1][1] + (cs[i][1] - cs[i - 1][1]) * t]; }
+    half -= d;
+  }
+  return cs[0];
+}
+function areaFromTown(town) {
+  const hit = AREA_PREFIX.find(([pre]) => town.startsWith(pre));
+  return hit ? hit[1] : 'その他（旧市内）';
+}
+// 位置から町名と地域を入れる（どちらも自動。入力欄はない）
+function assignTown(item) {
+  const p = item.feature.properties;
+  const town = townAt(representativePoint(item.feature.geometry));
+  p[TOWN] = town || '（庄原市の外）';
+  if (town) p[P.area] = areaFromTown(town); else delete p[P.area];
 }
 
-function normalizeStyle(properties) {
-  const color = typeof properties._color === 'string' && properties._color.trim()
-    ? properties._color.trim()
-    : 'unknown';
-
-  const rawDash = properties._dashArray ?? properties['stroke-dasharray'] ?? 'solid';
-  const dashArray = String(rawDash).replace(/\s+/g, '') || 'solid';
-
-  return { color, dashArray };
+// ===== 延長の計算（地球を球とみなした距離） =====
+function haversine([lng1, lat1], [lng2, lat2]) {
+  const R = 6371008.8, rad = Math.PI / 180;
+  const dLat = (lat2 - lat1) * rad, dLng = (lng2 - lng1) * rad;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+function lineLengthM(geometry) {
+  const parts = geometry.type === 'LineString' ? [geometry.coordinates] : geometry.type === 'MultiLineString' ? geometry.coordinates : [];
+  return parts.reduce((sum, coords) => sum + coords.slice(1).reduce((s, c, i) => s + haversine(coords[i], c), 0), 0);
+}
+// 延長：手で入れた値があればそれ、なければ線から計算した値
+function lengthOf(item) {
+  const v = item.feature.properties[P.length];
+  if (v !== undefined && v !== null && v !== '') return Number(v);
+  return item.kind === 'line' ? lineLengthM(item.feature.geometry) : 0;
 }
 
-function isValidLine(coords) {
-  return Array.isArray(coords) && coords.length >= 2;
+// ===== 表示 =====
+// ===== 色分けと凡例 =====
+const UNSET_COLOR = '#94a3b8';
+const SELECT_COLOR = '#111827';   // 選んでいる箇所（どの色分けの色とも重ならない黒）
+const PHOTO_COLOR = '#7c3aed';
+const COLOR_MODES = {
+  凡例: { legend: true },
+  道路種別: { key: P.roadtype, colors: { 国道: '#d62728', 主要県道: '#1f77b4', 一般県道: '#2ca02c' } },
+};
+// 凡例：入力された文字ごとに、色を自動で割り当てる（出てきた順）。
+// 凡例のない箇所を赤にするので、凡例の色には赤を使わない
+const NO_LEGEND_COLOR = '#e11d48';
+const LEGEND_PALETTE = ['#2563eb', '#16a34a', '#f59e0b', '#0891b2', '#db2777', '#65a30d', '#ea580c', '#0f766e', '#a16207', '#475569'];
+function legendValues() {
+  return [...new Set(state.items.map(it => legendOf(it)).filter(Boolean))];
+}
+function legendOf(it) {
+  const p = it.feature.properties;
+  return String(p[P.name] ?? p['箇所名'] ?? '').trim();   // 前の版の「箇所名」も凡例として読む
+}
+const colorModeEl = document.getElementById('colorMode');
+colorModeEl.innerHTML = Object.keys(COLOR_MODES).map(k => `<option value="${k}">${k}</option>`).join('');
+colorModeEl.onchange = () => renderAll(false);
+
+const POINT_COLOR = '#2563eb';   // 点はいつも青
+function baseColor(item) {
+  if (item.kind === 'point') return POINT_COLOR;
+  const mode = COLOR_MODES[colorModeEl.value];
+  if (mode.legend) {
+    const v = legendOf(item);
+    return v ? LEGEND_PALETTE[legendValues().indexOf(v) % LEGEND_PALETTE.length] : NO_LEGEND_COLOR;
+  }
+  return mode.colors[item.feature.properties[mode.key]] || UNSET_COLOR;
+}
+function itemStyle(item, selected) {
+  const p = item.feature.properties;
+  const color = baseColor(item);
+  if (item.kind === 'line') {
+    const dash = p._dashArray ?? p['stroke-dasharray'];
+    return { color: selected ? SELECT_COLOR : color, weight: selected ? 7 : 5, opacity: 0.9, dashArray: dash && dash !== 'solid' ? String(dash) : null };
+  }
+  return { radius: selected ? 12 : 9, color: selected ? SELECT_COLOR : '#fff', weight: selected ? 4 : 3, fillColor: color, fillOpacity: 0.95 };
+}
+// 点の箇所はピンの形で描く（先が地点を指す）。選んでいるピンは大きく、黒い縁にする
+// 箇所ごとに選べるアイコン。tall は、いちばん下の先が地点を指す形（ほかは真ん中が地点）
+const ICON = 'アイコン';   // 何も選んでいなければピン
+const ICONS = {
+  ピン: { tall: true, body: (c, line) => `<path d="M15 1C7.3 1 1 7.2 1 14.9c0 10.4 12.2 24.6 13.2 25.7a1 1 0 0 0 1.6 0C16.8 39.5 29 25.3 29 14.9 29 7.2 22.7 1 15 1z" fill="${c}" ${line}/><circle cx="15" cy="15" r="5.5" fill="#fff"/>` },
+  旗: { tall: true, body: (c, line) => `<path d="M13 2h16l-4.5 8.5L29 19H17v22h-4z" fill="${c}" ${line}/>` },
+  輪: { scale: 1.3, body: (c, line) => `<circle cx="15" cy="15" r="12.5" fill="none" ${line.replace(/stroke-width="[\d.]+"/, 'stroke-width="5"')}/><circle cx="15" cy="15" r="12.5" fill="none" stroke="${c}" stroke-width="2.5"/>` },   // 中は地図が見える
+  丸: { body: (c, line) => `<circle cx="15" cy="15" r="12" fill="${c}" ${line}/>` },
+  四角: { body: (c, line) => `<rect x="4" y="4" width="22" height="22" rx="2" fill="${c}" ${line}/>` },
+  三角: { body: (c, line) => `<path d="M15 3 28 26H2z" fill="${c}" ${line}/>` },
+  星: { body: (c, line) => `<path d="M15 2l3.9 8.5 9.1 1.1-6.8 6.3 1.8 9.1-8-4.5-8 4.5 1.8-9.1L2 11.6l9.1-1.1z" fill="${c}" ${line}/>` },
+  注意: { body: (c, line) => `<path d="M15 2 29 27H1z" fill="${c}" ${line}/><path d="M13.4 10h3.2l-.6 8.5h-2z" fill="#fff"/><circle cx="15" cy="22" r="1.8" fill="#fff"/>` },
+  バツ: { body: (c, line) => `<path d="M8 3l7 7 7-7 5 5-7 7 7 7-5 5-7-7-7 7-5-5 7-7-7-7z" fill="${c}" ${line}/>` },
+};
+function iconOf(it) { const n = it.feature.properties[ICON]; return ICONS[n] ? n : 'ピン'; }
+function iconSvg(name, color, selected) {
+  const line = `stroke="${selected ? SELECT_COLOR : '#fff'}" stroke-width="${selected ? 3 : 2}" stroke-linejoin="round"`;
+  return `<svg viewBox="0 0 30 ${ICONS[name].tall ? 42 : 30}" xmlns="http://www.w3.org/2000/svg">${ICONS[name].body(escapeHtml(color), line)}</svg>`;
+}
+function markerIcon(it, selected) {
+  const name = iconOf(it), tall = ICONS[name].tall;
+  const w = Math.round((selected ? 38 : 30) * (ICONS[name].scale || 1)), h = tall ? Math.round(w * 1.4) : w;
+  return L.divIcon({ className: 'pin', html: iconSvg(name, baseColor(it), selected), iconSize: [w, h],
+    iconAnchor: [w / 2, tall ? h - 1 : h / 2], tooltipAnchor: [0, tall ? -h + 8 : -h / 2] });
+}
+function pointLayer(item, latlng, selected) {
+  const canMove = selected && item.feature.geometry.type === 'Point';   // 動かせるのは、選んでいるピンだけ
+  const m = L.marker(latlng, { icon: markerIcon(item, selected), zIndexOffset: selected ? 1000 : 0, draggable: canMove });
+  if (canMove) m.on('dragend', () => {
+    const c = item.feature.geometry.coordinates, ll = m.getLatLng();
+    item.feature.geometry.coordinates = [round7(ll.lng), round7(ll.lat), ...c.slice(2)];
+    geometryChanged(item);
+  });
+  return m;
 }
 
-function aggregateByColorAndDash(features) {
+// ===== 線の形を直す（選んでいる線だけ） =====
+const handles = L.layerGroup().addTo(map);
+const MAX_HANDLES = 300;   // 点が多すぎる線は重くなるので、丸を出さない
+function canReshape(it) {
+  return it.feature.geometry.type === 'LineString' && it.feature.geometry.coordinates.length <= MAX_HANDLES;
+}
+function renderHandles() {
+  handles.clearLayers();
+  const it = state.items.find(x => x.id === state.selectedId);
+  if (!it || draw.mode || !canReshape(it)) return;
+  const coords = it.feature.geometry.coordinates;
+  const line = it.layer.getLayers()[0];
+  const toLL = list => list.map(c => [c[1], c[0]]);
+  const handle = (lat, lng, mid, title) => L.marker([lat, lng], {
+    draggable: true, title, zIndexOffset: mid ? 1500 : 2000,
+    icon: L.divIcon({ className: mid ? 'vtx mid' : 'vtx', iconSize: mid ? [12, 12] : [16, 16] }),
+  }).addTo(handles);
+  coords.forEach((c, i) => {
+    const m = handle(c[1], c[0], false, 'つかんで動かす（ダブルクリックで消す）');
+    const moved = () => { const ll = m.getLatLng(); return coords.map((x, j) => j === i ? [round7(ll.lng), round7(ll.lat), ...x.slice(2)] : x); };
+    m.on('drag', () => line.setLatLngs(toLL(moved())));
+    m.on('dragend', () => { it.feature.geometry.coordinates = moved(); geometryChanged(it); });
+    m.on('dblclick', () => {
+      if (coords.length <= 2) { setStatus('線には2点以上必要なので、これ以上は消せません'); return; }
+      it.feature.geometry.coordinates = coords.filter((_, j) => j !== i);
+      geometryChanged(it);
+    });
+    if (i === 0) return;
+    const a = coords[i - 1];
+    const h = handle((a[1] + c[1]) / 2, (a[0] + c[0]) / 2, true, 'つかんで動かすと、点が増える');
+    const added = () => { const ll = h.getLatLng(); return [...coords.slice(0, i), [round7(ll.lng), round7(ll.lat)], ...coords.slice(i)]; };
+    h.on('drag', () => line.setLatLngs(toLL(added())));
+    h.on('dragend', () => { it.feature.geometry.coordinates = added(); geometryChanged(it); });
+  });
+}
+// 位置や形が変わったら、町名・地域・延長を取り直す（地図の表示位置は動かさない）
+function geometryChanged(it) {
+  delete it.feature.properties[P.length];   // ファイルに書いてあった延長は、形が変わったら使わない
+  assignTown(it);
+  markDirty();
+  setTimeout(() => { renderAll(false); if (it.id === state.selectedId) fillForm(it); }, 0);   // ドラッグの処理が終わってから描き直す
+}
+
+const legend = L.control({ position: 'bottomright' });
+legend.onAdd = () => L.DomUtil.create('div', 'legend');
+legend.addTo(map);
+function renderLegend() {
+  const el = legend.getContainer();
+  const name = colorModeEl.value, mode = COLOR_MODES[name];
+  const rows = [];
+  if (mode.legend) {
+    legendValues().forEach((v, i) => {
+      const its = state.items.filter(it => legendOf(it) === v);   // 点だけの凡例は青
+      rows.push({ c: its.some(it => it.kind === 'line') ? LEGEND_PALETTE[i % LEGEND_PALETTE.length] : POINT_COLOR, label: v, n: its.length });
+    });
+  } else {
+    const count = v => state.items.filter(it => (it.feature.properties[mode.key] || '') === v).length;
+    Object.entries(mode.colors).forEach(([v, c]) => rows.push({ c, label: v, n: count(v) }));
+  }
+  const nPhoto = unlinkedPhotos().filter(p => p.lat !== null).length;
+  const photoOn = document.getElementById('photoMapToggle').checked && nPhoto > 0;
+  el.hidden = !photoOn && (!rows.length || !state.items.length);   // 出すものがなければ枠ごと隠す
+  el.innerHTML = `<b>${escapeHtml(name)}</b>`
+    + rows.map(r => `<div class="lg"><span class="sym" style="background:${escapeHtml(r.c)}"></span>${escapeHtml(r.label)}<span class="n">${r.n}</span></div>`).join('')
+    + (photoOn ? `<div class="lg"><span class="sym" style="background:${PHOTO_COLOR}"></span>写真の撮影場所<span class="n">${nPhoto}</span></div>` : '');
+}
+
+function renderAll(fit) {
+  state.items.forEach(it => { if (it.layer) map.removeLayer(it.layer); });
+  const bounds = [];
+  state.items.forEach(it => {
+    const sel = it.id === state.selectedId;
+    const layer = L.geoJSON(it.feature, {
+      pointToLayer: (_, latlng) => pointLayer(it, latlng, sel),
+      style: () => itemStyle(it, sel),
+    });
+    layer.on('click', e => { if (!draw.mode) openItemMenu(it, e.latlng); });   // 描いている間は出さない
+    // 凡例の文字を、地図の上にいつも出しておく
+    if (legendOf(it)) layer.bindTooltip(escapeHtml(legendOf(it)), { permanent: true, direction: it.kind === 'line' ? 'center' : 'right', className: 'map-label', offset: it.kind === 'line' ? [0, 0] : [6, 12] });
+    layer.addTo(map);
+    it.layer = layer;
+    const b = layer.getBounds();
+    if (b.isValid()) bounds.push(b.getSouthWest(), b.getNorthEast());
+  });
+  if (fit && bounds.length) map.fitBounds(bounds, { padding: [30, 30], maxZoom: 16 });
+  renderHandles();
+  renderIconPick();
+  renderList();
+  renderSummary();
+  renderAggregate();
+  renderLegend();
+  renderMeta();
+}
+
+// 入力した名前。なければ空（画面に「未設定」などは出さない）
+function givenName(it) {
+  const p = it.feature.properties;
+  return legendOf(it) || p.name || p.title || '';
+}
+// 確認の文などで、どの箇所かを示す名前
+function displayName(it) {
+  return givenName(it) || `箇所${it.id}`;
+}
+
+function renderList() {
+  const box = document.getElementById('items');
+  document.getElementById('itemsCard').hidden = !state.items.length;
+  if (!state.items.length) { box.innerHTML = '<div class="empty">まだ箇所はありません</div>'; return; }
+  box.innerHTML = state.items.map(it => {
+    const p = it.feature.properties;
+    const nPhoto = (p[PHOTOS] || []).length;
+    const sub = [p[P.route], p[TOWN], it.kind === 'line' ? `${lengthOf(it).toFixed(0)}m` : '点', nPhoto && `写真${nPhoto}`].filter(Boolean).join('・');
+    return `<button type="button" class="item ${it.id === state.selectedId ? 'sel' : ''}" data-id="${it.id}">
+      <span class="swatch" style="background:${escapeHtml(baseColor(it))}"></span>
+      <span class="name">${escapeHtml(givenName(it))}</span><span class="sub">${escapeHtml(sub)}</span></button>`;
+  }).join('');
+  const sel = box.querySelector('.item.sel');   // 選んでいる行が一覧の中で見えるようにする
+  if (sel && (sel.offsetTop < box.scrollTop || sel.offsetTop + sel.offsetHeight > box.scrollTop + box.clientHeight)) box.scrollTop = sel.offsetTop - 40;
+}
+document.getElementById('items').addEventListener('click', e => {
+  const b = e.target.closest('.item');
+  if (!b) return;
+  stopDraw();
+  select(Number(b.dataset.id), true);
+});
+
+function renderSummary() {
   const groups = new Map();
-
-  features.forEach(feature => {
-    const color = feature.properties._color;
-    const dashArray = feature.properties._dashArray;
-    const key = `${color}|${dashArray}`;
-    const current = groups.get(key) || { color, dashArray, totalKm: 0, count: 0 };
-
-    current.totalKm += feature.properties._lengthKm;
-    current.count += 1;
-    groups.set(key, current);
+  state.items.filter(it => it.kind === 'line').forEach(it => {
+    const p = it.feature.properties;
+    const color = (typeof p._color === 'string' && p._color.trim()) || 'unknown';
+    const dash = String(p._dashArray ?? p['stroke-dasharray'] ?? 'solid').replace(/\s+/g, '') || 'solid';
+    const key = `${color}|${dash}`;
+    const g = groups.get(key) || { color, dash, m: 0, count: 0 };
+    g.m += lineLengthM(it.feature.geometry); g.count++;
+    groups.set(key, g);
   });
-
-  return Array.from(groups.values()).sort((a, b) => b.totalKm - a.totalKm);
+  const list = [...groups.values()].sort((a, b) => b.m - a.m);
+  const total = list.reduce((s, g) => s + g.m, 0);
+  document.getElementById('summaryList').innerHTML = list.length
+    ? list.map(g => `<div class="summary-item"><span><span class="swatch" style="background:${g.color === 'unknown' ? '#94a3b8' : escapeHtml(g.color)}"></span>${escapeHtml(g.color)} / ${escapeHtml(g.dash)}（${g.count}本）</span><span class="num">${(g.m / 1000).toFixed(3)} km</span></div>`).join('')
+    : '<div class="empty">まだ集計結果はありません</div>';
+  document.getElementById('statTotal').textContent = `${(total / 1000).toFixed(3)} km`;
 }
 
-function buildMergedGeoJSON(features) {
+const saveBtn = document.getElementById('saveBtn');
+function showSaved() {   // 保存できたら、ボタンにしばらく ✓ を出す
+  saveBtn.textContent = '保存 ✓';
+  setTimeout(() => { saveBtn.textContent = '保存'; }, 2500);
+}
+function renderMeta() {
+  document.getElementById('fileCount').textContent = state.fileNames.length;
+  document.getElementById('featureCount').textContent = state.items.length;
+  document.getElementById('pointCount').textContent = state.items.filter(i => i.kind === 'point').length;
+  document.getElementById('lineCount').textContent = state.items.filter(i => i.kind === 'line').length;
+  // 保存のボタンは、まだ GeoJSON に保存していない変更があるときだけ緑にする（文字では知らせない）
+  saveBtn.classList.toggle('primary', state.dirty);
+  const has = state.items.length > 0;
+  document.getElementById('exportBtn').disabled = !has;
+  document.getElementById('saveBtn').disabled = !has;
+  document.getElementById('printBtn').disabled = !state.items.some(i => i.id === state.selectedId);
+  document.getElementById('clearBtn').disabled = !has;
+}
+
+// ===== 選択と入力 =====
+const F = {
+  name: document.getElementById('f-name'), route: document.getElementById('f-route'), roadtype: document.getElementById('f-roadtype'),
+  memo: document.getElementById('f-memo'),
+};
+// 凡例の入力候補（これまでに入れた凡例）。選ばなくても、自由に文字で入れられる
+function renderLegendList() {
+  document.getElementById('legendList').innerHTML = legendValues().map(v => `<option value="${escapeHtml(v)}">`).join('');
+}
+
+function select(id, fromList, keepView) {
+  if (id !== state.selectedId) setAddPending([]);
+  state.selectedId = id;
+  const it = state.items.find(x => x.id === id);
+  renderAll(false);
+  if (!it) return;
+  if (!keepView) centerOn(it);
+  fillForm(it);
+  document.querySelector('.sidebar').scrollTop = 0;   // 入力欄が見えるように、左側を一番上に戻す
+}
+
+// 選んだ箇所を地図の真ん中に持ってくる。引きすぎているときは近くまでズームする。線は全体が入るように合わせる
+function centerOn(it) {
+  if (it.kind === 'point') {
+    const [lng, lat] = representativePoint(it.feature.geometry);
+    map.setView([lat, lng], Math.max(map.getZoom(), 16), { animate: true });
+  } else {
+    const b = it.layer.getBounds();
+    if (b.isValid()) map.fitBounds(b, { padding: [60, 60], maxZoom: 17, animate: true });
+  }
+}
+
+// アイコンを選ぶ（点だけ）。見本は、いまの凡例の色で出す
+const iconPick = document.getElementById('iconPick');
+function renderIconPick() {
+  const it = state.items.find(x => x.id === state.selectedId);
+  document.getElementById('iconField').hidden = !it || it.kind !== 'point';
+  if (!it || it.kind !== 'point') return;
+  iconPick.innerHTML = Object.keys(ICONS).map(n => `<button type="button" class="${n === iconOf(it) ? 'on' : ''}" data-icon="${n}" title="${n}">${iconSvg(n, baseColor(it), false)}</button>`).join('');
+}
+iconPick.addEventListener('click', e => {
+  const b = e.target.closest('[data-icon]');
+  const it = state.items.find(x => x.id === state.selectedId);
+  if (!b || !it) return;
+  it.feature.properties[ICON] = b.dataset.icon;
+  markDirty();
+  renderAll(false);
+});
+
+function fillForm(it) {
+  const p = it.feature.properties;
+  document.getElementById('formEmpty').hidden = true;
+  document.getElementById('form').hidden = false;
+  document.getElementById('infoCard').hidden = false;   // 箇所を選んだときだけ出す
+  const badge = document.getElementById('kindBadge');
+  badge.hidden = false; badge.textContent = it.kind === 'line' ? '線' : '点';
+  F.name.value = legendOf(it);
+  renderLegendList();
+  renderTags(it);
+  // 道路種別 → その種別の路線の選択肢 → 路線、の順に入れる
+  F.roadtype.value = p[P.roadtype] ?? '';
+  F.route.value = '';
+  renderRouteOptions();
+  const rv = p[P.route] ?? '';
+  if (rv && ![...F.route.options].some(o => o.value === rv)) {   // 選択肢にない値でも消さずに見せる
+    F.route.insertAdjacentHTML('beforeend', `<option value="${escapeHtml(rv)}">${escapeHtml(rv)}</option>`);
+  }
+  F.route.value = rv;
+  document.getElementById('f-area').textContent = p[P.area] || '—';
+  document.getElementById('f-town').textContent = p[TOWN] || '—';
+  F.memo.value = p[P.memo] ?? '';
+  document.getElementById('lengthHint').textContent = it.kind === 'line' ? `延長：${lengthOf(it).toFixed(1)} m` : '';
+  renderLinked(it);
+  renderPhotoGrid();
+}
+
+// 入力したらすぐに箇所の情報へ反映する
+Object.entries(F).forEach(([k, el]) => {
+  el.addEventListener('input', () => {
+    const it = state.items.find(x => x.id === state.selectedId);
+    if (!it) return;
+    const v = el.value.trim();
+    if (v === '') delete it.feature.properties[P[k]];
+    else it.feature.properties[P[k]] = v;
+    if (k === 'name') delete it.feature.properties['箇所名'];   // 前の版の項目は、凡例に置きかえる
+    markDirty();
+    if (k === 'roadtype') {   // 道路種別を変えたら、その種別にない路線は外す
+      const p = it.feature.properties;
+      if (p[P.route] && !(state.routes[v] || []).includes(p[P.route])) { delete p[P.route]; F.route.value = ''; }
+      renderRouteOptions();
+    }
+    if (k === 'roadtype' || k === 'name') renderAll(false);   // 色が変わるので描き直す
+    else { renderList(); renderAggregate(); renderLegend(); }
+    renderMeta();
+  });
+});
+
+// 路線名の追加
+const routeBox = document.getElementById('routeAddBox');
+document.getElementById('routeAddBtn').onclick = () => {
+  if (!F.roadtype.value) { setStatus('先に道路種別を選んでください'); F.roadtype.focus(); return; }
+  routeBox.hidden = false; document.getElementById('routeAddInput').focus();
+};
+document.getElementById('routeAddCancel').onclick = () => { routeBox.hidden = true; document.getElementById('routeAddInput').value = ''; };
+document.getElementById('routeAddOk').onclick = addRouteFromInput;
+document.getElementById('routeAddInput').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addRouteFromInput(); } });
+function addRouteFromInput() {
+  const input = document.getElementById('routeAddInput');
+  const name = input.value.trim();
+  if (!name || !F.roadtype.value) return;
+  addRoutes(F.roadtype.value, [name]);
+  F.route.value = name;
+  F.route.dispatchEvent(new Event('input'));
+  input.value = ''; routeBox.hidden = true;
+}
+
+// ===== タグ（選ばなくてもよい） =====
+const tagEl = document.getElementById('f-tag');
+function renderTags(it) {
+  const tags = it.feature.properties[TAG] || [];
+  const cur = tags.join('・');
+  // 選択肢にないタグや、前の版で2つ以上付けたタグも、消さずに見せる
+  fillSelect(tagEl, cur && !TAGS.includes(cur) ? [...TAGS, cur] : TAGS);
+  tagEl.value = cur;
+}
+tagEl.addEventListener('input', () => {
+  const it = state.items.find(x => x.id === state.selectedId);
+  if (!it) return;
+  if (!tagEl.value) delete it.feature.properties[TAG];
+  else if (TAGS.includes(tagEl.value)) it.feature.properties[TAG] = [tagEl.value];
+  else it.feature.properties[TAG] = tagEl.value.split('・');
+  markDirty();
+  renderMeta();
+});
+
+// ===== 地図で描く =====
+const draw = { mode: null, latlngs: [], line: null, dots: null, photo: null };   // photo：場所を選んでいる写真
+const drawUI = {
+  point: document.getElementById('drawPointBtn'), line: document.getElementById('drawLineBtn'),
+  undo: document.getElementById('undoBtn'), finish: document.getElementById('finishBtn'),
+  cancel: document.getElementById('cancelBtn'), msg: document.getElementById('drawMsg'),
+};
+drawUI.point.onclick = () => startDraw('point');
+drawUI.line.onclick = () => startDraw('line');
+drawUI.undo.onclick = () => { draw.latlngs.pop(); updateDraft(); };
+drawUI.finish.onclick = finishLine;
+drawUI.cancel.onclick = stopDraw;
+
+function startDraw(mode) {
+  if (draw.mode === mode) { stopDraw(); return; }
+  stopDraw();
+  draw.mode = mode;
+  map.doubleClickZoom.disable();
+  document.getElementById('map').classList.add('drawing');
+  renderHandles();
+  updateDraft();
+}
+function stopDraw() {
+  draw.mode = null; draw.latlngs = []; draw.photo = null;
+  if (draw.line) { map.removeLayer(draw.line); draw.line = null; }
+  if (draw.dots) { map.removeLayer(draw.dots); draw.dots = null; }
+  map.doubleClickZoom.enable();
+  document.getElementById('map').classList.remove('drawing');
+  renderHandles();
+  updateDraft();
+}
+function updateDraft() {
+  const m = draw.mode, n = draw.latlngs.length;
+  drawUI.point.classList.toggle('on', m === 'point');
+  drawUI.line.classList.toggle('on', m === 'line');
+  drawUI.undo.hidden = !(m === 'line' && n > 0);
+  drawUI.finish.hidden = !(m === 'line');
+  drawUI.finish.disabled = n < 2;
+  drawUI.cancel.hidden = !m;
+  drawUI.cancel.textContent = m === 'point' ? '置き終わる' : 'やめる';
+  drawUI.msg.textContent = m === 'line' && n > 1 ? `${pathLength(draw.latlngs).toFixed(1)} m` : '';
+  if (m !== 'line') return;
+  if (!draw.line) draw.line = L.polyline([], { color: '#f59e0b', weight: 4, dashArray: '6,6' }).addTo(map);
+  if (!draw.dots) draw.dots = L.layerGroup().addTo(map);
+  draw.line.setLatLngs(draw.latlngs);
+  draw.dots.clearLayers();
+  draw.latlngs.forEach(ll => L.circleMarker(ll, { radius: 4, color: '#f59e0b', weight: 2, fillColor: '#fff', fillOpacity: 1, interactive: false }).addTo(draw.dots));
+}
+function pathLength(latlngs) {
+  return latlngs.slice(1).reduce((s, ll, i) => s + haversine([latlngs[i].lng, latlngs[i].lat], [ll.lng, ll.lat]), 0);
+}
+
+map.on('click', e => {
+  if (draw.mode === 'point' && draw.photo) {   // 位置情報のない写真の場所を選んだ
+    const path = draw.photo;
+    stopDraw();
+    focusItems([makePhotoPoint(e.latlng.lng, e.latlng.lat, [path])]);
+  } else if (draw.mode === 'point') {
+    addDrawnFeature('point', { type: 'Point', coordinates: [round7(e.latlng.lng), round7(e.latlng.lat)] });   // 「置き終わる」まで続けて置ける
+  } else if (draw.mode === 'line') {
+    draw.latlngs.push(e.latlng);
+    updateDraft();
+  }
+});
+map.on('dblclick', () => { if (draw.mode === 'line') finishLine(); });
+document.addEventListener('keydown', e => {
+  if (!draw.mode) return;
+  if (e.key === 'Escape') { stopDraw(); return; }
+  if (e.target.matches('input, textarea, select')) return;
+  if (e.key === 'Enter' && draw.mode === 'line') finishLine();
+});
+
+function finishLine() {
+  // ダブルクリックは「クリック2回」も起こすので、同じ場所に重なった点を除く
+  const pts = draw.latlngs.filter((ll, i, a) => i === 0 || ll.distanceTo(a[i - 1]) > 0.5);
+  if (pts.length < 2) { drawUI.msg.textContent = '線には2点以上必要です'; return; }
+  addDrawnFeature('line', { type: 'LineString', coordinates: pts.map(ll => [round7(ll.lng), round7(ll.lat)]) });
+  stopDraw();
+}
+function addDrawnFeature(kind, geometry) {
+  const id = state.nextId++;
+  const item = { id, kind, layer: null, feature: { type: 'Feature', properties: { _sourceFile: '地図で作成' }, geometry } };
+  assignTown(item);
+  state.items.push(item);
+  markDirty();
+  select(id, false, true);   // 続けて描けるように、地図は動かさない
+  F.name.focus();
+}
+const round7 = v => Math.round(v * 1e7) / 1e7;
+
+// 選ぶのをやめて、入力欄を閉じる（地理院地図の「OK」と同じ）
+function closeForm() {
+  setAddPending([]);
+  state.selectedId = null;
+  document.getElementById('infoCard').hidden = true;
+  renderAll(false);
+  renderPhotoGrid();
+}
+
+// ===== 削除 =====
+// 地図で箇所をタップしたときに出す「編集」「削除」
+function openItemMenu(it, latlng) {
+  const box = L.DomUtil.create('div', 'ops');
+  box.innerHTML = doc.readOnly ? '<button type="button" class="button primary" data-op="print">印刷</button>'   // 見るだけのときは印刷だけ
+    : '<button type="button" class="button primary" data-op="edit">編集</button><button type="button" class="button danger" data-op="del">削除</button>';
+  const pop = L.popup({ className: 'item-menu', closeButton: false, offset: it.kind === 'point' ? [0, -30] : [0, -4] }).setLatLng(latlng).setContent(box).openOn(map);
+  box.addEventListener('click', e => {
+    const op = e.target.closest('[data-op]');
+    if (!op) return;
+    map.closePopup(pop);
+    if (op.dataset.op === 'print') { state.selectedId = it.id; openPrint(); state.selectedId = null; }
+    else if (op.dataset.op === 'edit') select(it.id, false, true);
+    else deleteItem(it);
+  });
+}
+function deleteItem(it) {
+  if (!confirm(`「${displayName(it)}」を削除します。よろしいですか？`)) return;
+  map.removeLayer(it.layer);
+  state.items = state.items.filter(x => x.id !== it.id);
+  markDirty();
+  if (it.id === state.selectedId) closeForm();
+  else { renderAll(false); renderPhotoGrid(); }
+}
+
+// ===== 延長の集計 =====
+const GROUPS = [
+  { key: P.name, label: '凡例' },
+  { key: P.route, label: '路線名' },
+  { key: P.roadtype, label: '道路種別', order: ROAD_TYPES },
+  { key: P.area, label: '地域', order: AREAS },
+  { key: TOWN, label: '町名' },
+];
+const UNSET = '（未設定）';
+const aggRow = document.getElementById('aggRow'), aggCol = document.getElementById('aggCol');
+aggRow.innerHTML = GROUPS.map(g => `<option value="${g.key}">${g.label}</option>`).join('');
+aggCol.innerHTML = '<option value="">なし</option>' + GROUPS.map(g => `<option value="${g.key}">${g.label}</option>`).join('');
+aggRow.value = P.name; aggCol.value = '';
+aggRow.onchange = aggCol.onchange = renderAggregate;
+
+function groupKeys(key, values) {
+  const g = GROUPS.find(x => x.key === key);
+  const set = [...new Set(values)];
+  const order = g.order || [...set].filter(v => v !== UNSET).sort((a, b) => a.localeCompare(b, 'ja'));
+  return [...order.filter(v => set.includes(v)), ...set.filter(v => v !== UNSET && !order.includes(v)), ...(set.includes(UNSET) ? [UNSET] : [])];
+}
+function buildAggregate() {
+  const rk = aggRow.value, ck = aggCol.value && aggCol.value !== rk ? aggCol.value : '';
+  const raw = (it, k) => k === P.name ? legendOf(it) : (it.feature.properties[k] ?? '');
+  const val = (it, k) => raw(it, k) === '' ? UNSET : String(raw(it, k));
+  const rows = groupKeys(rk, state.items.map(it => val(it, rk)));
+  const cols = ck ? groupKeys(ck, state.items.map(it => val(it, ck))) : [];
+  const cell = {};   // "行|列" → { m, n }
+  state.items.forEach(it => {
+    const r = val(it, rk), c = ck ? val(it, ck) : '';
+    for (const k of [`${r}|${c}`, `${r}|*`, `*|${c}`, `*|*`]) {
+      const x = cell[k] || (cell[k] = { m: 0, n: 0 });
+      x.m += lengthOf(it); x.n += 1;
+    }
+  });
+  return { rk, ck, rows, cols, cell };
+}
+function renderAggregate() {
+  const box = document.getElementById('aggTable');
+  document.getElementById('aggCsvBtn').disabled = !state.items.length;
+  if (!state.items.length) { box.innerHTML = '<div class="empty">まだ箇所はありません</div>'; return; }
+  const { rk, ck, rows, cols, cell } = buildAggregate();
+  const label = k => GROUPS.find(g => g.key === k).label;
+  const fmt = x => x ? `${Math.round(x.m).toLocaleString()} m<span class="cnt">${x.n} 箇所</span>` : '—';
+  const head = ck ? cols.map(c => `<th>${escapeHtml(c)}</th>`).join('') + '<th>合計</th>' : '<th>箇所数</th><th>延長</th>';
+  const line = r => ck
+    ? cols.map(c => `<td>${fmt(cell[`${r}|${c}`])}</td>`).join('') + `<td>${fmt(cell[`${r}|*`])}</td>`
+    : `<td>${cell[`${r}|`].n}</td><td>${Math.round(cell[`${r}|`].m).toLocaleString()} m</td>`;
+  const total = ck
+    ? cols.map(c => `<td>${fmt(cell[`*|${c}`])}</td>`).join('') + `<td>${fmt(cell['*|*'])}</td>`
+    : `<td>${cell['*|'].n}</td><td>${Math.round(cell['*|'].m).toLocaleString()} m</td>`;
+  box.innerHTML = `<table class="agg"><thead><tr><th>${label(rk)}${ck ? ` ＼ ${label(ck)}` : ''}</th>${head}</tr></thead>
+    <tbody>${rows.map(r => `<tr><td>${escapeHtml(r)}</td>${line(r)}</tr>`).join('')}
+    <tr class="total"><td>合計</td>${total}</tr></tbody></table>`;
+}
+document.getElementById('aggCsvBtn').onclick = () => {
+  const { rk, ck, rows, cols, cell } = buildAggregate();
+  const label = k => GROUPS.find(g => g.key === k).label;
+  const q = s => `"${String(s).replace(/"/g, '""')}"`;
+  let lines;
+  if (ck) {
+    lines = [[`${label(rk)}＼${label(ck)}`, ...cols.flatMap(c => [`${c}_延長m`, `${c}_箇所数`]), '合計_延長m', '合計_箇所数']];
+    [...rows, '*'].forEach(r => lines.push([r === '*' ? '合計' : r, ...[...cols, '*'].flatMap(c => { const x = cell[`${r}|${c}`]; return x ? [Math.round(x.m), x.n] : [0, 0]; })]));
+  } else {
+    lines = [[label(rk), '箇所数', '延長m']];
+    [...rows, '*'].forEach(r => { const x = cell[`${r}|`]; lines.push([r === '*' ? '合計' : r, x.n, Math.round(x.m)]); });
+  }
+  const csv = '﻿' + lines.map(l => l.map(q).join(',')).join('\r\n');   // Excel で文字化けしないよう BOM 付き
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+  a.download = `延長の集計_${label(rk)}${ck ? '×' + label(ck) : ''}_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+};
+
+// ===== 写真（ファイルを選ぶ） =====
+// 写真はコピーせず、ファイル名だけを記録する。もう一度選ぶと一覧に追加する
+const IMAGE_EXT = /\.(jpe?g|png|webp|gif|bmp)$/i;
+const photo = {
+  list: [],               // { path（＝ファイル名）, file, lat, lng, date, thumb }
+  byPath: new Map(),
+  layer: L.layerGroup().addTo(map),
+};
+const canPickFiles = 'showOpenFilePicker' in window;
+if (!canPickFiles) {   // Edge・Chrome 以外は、ふつうのファイル選択にする（次回は選び直し）
+  document.getElementById('pickFilesBtn').hidden = true;
+  document.getElementById('filesInputLabel').hidden = false;
+}
+
+// 前の版では、選んだ写真ファイルの目印を Edge の中（IndexedDB の geomap）に残していた。もう使わないので、残っていれば消す
+try { indexedDB.deleteDatabase('geomap'); } catch { /* 消せなくても動く */ }
+
+document.getElementById('pickFilesBtn').onclick = async () => {
+  try {
+    const hs = await window.showOpenFilePicker({
+      multiple: true, id: 'geomap-photos',
+      types: [{ description: '写真', accept: { 'image/jpeg': ['.jpg', '.jpeg'], 'image/png': ['.png'], 'image/webp': ['.webp'] } }],
+    });
+    addPending(await Promise.all(hs.map(h => h.getFile())));
+  } catch (e) { if (e.name !== 'AbortError') setPhotoMeta('写真を開けませんでした：' + e.message); }
+};
+document.getElementById('filesInput').onchange = e => {
+  addPending([...e.target.files]);
+  e.target.value = '';
+};
+// 選んだ写真は、決定を押すまで箇所にしない（その間に写真の場所を入れられる）。続けて選ぶと足していく
+let pending = [];
+function addPending(files) {
+  const same = (a, b) => a.name === b.name && a.size === b.size && a.lastModified === b.lastModified;
+  setPending([...pending, ...files.filter(f => !pending.some(x => same(x, f)))]);
+}
+function setPending(files) {
+  pending = files;
+  const names = document.getElementById('pendingNames'), commit = document.getElementById('commitPhotosBtn');
+  names.hidden = !files.length;
+  names.textContent = !files.length ? '' : files.length === 1 ? files[0].name : `${files[0].name} ほか${files.length - 1}枚`;
+  commit.disabled = !files.length;
+  commit.classList.toggle('primary', files.length > 0);
+}
+document.getElementById('commitPhotosBtn').onclick = async () => {
+  const files = pending;
+  setPending([]);
+  await addPhotoFiles(files);
+};
+document.getElementById('clearPhotosBtn').onclick = () => {
+  photo.list.forEach(p => p.thumb && URL.revokeObjectURL(p.thumb));
+  photo.list = []; photo.byPath.clear();
+  afterPhotosChanged();
+  setPhotoMeta('');
+};
+
+// --- 写真の場所（パス） ---
+// 貼り付けた場所を整える。前後の " を取り、写真のパスを貼ったときはファイル名を取り除く
+function cleanDir(v) {
+  let d = String(v || '').trim().replace(/^"(.*)"$/, '$1').trim();
+  if (IMAGE_EXT.test(d) || /\.(heic|heif)$/i.test(d)) d = d.replace(/[\\/][^\\/]*$/, '');
+  return d.replace(/[\\/]+$/, '');
+}
+const isUrl = d => /^https?:\/\//i.test(d);
+function joinPath(dir, name) { return dir ? dir + (isUrl(dir) ? '/' : '\\') + name : ''; }
+function dirOf(path) { return String(path || '').replace(/[\\/][^\\/]*$/, ''); }
+function baseOf(path) { return String(path || '').split(/[\\/]/).pop(); }
+const photoDirEl = document.getElementById('photoDir');
+photoDirEl.addEventListener('change', () => { photoDirEl.value = cleanDir(photoDirEl.value); });
+// その写真が登録してある箇所の、パスのない記録にパスを足す
+function fillPaths(p) {
+  if (!p.full) return;
+  state.items.forEach(it => (it.feature.properties[PHOTOS] || []).forEach(x => { if (x.ファイル === p.path && !x.パス) { x.パス = p.full; markDirty(); } }));
+}
+
+// 選んだ写真を一覧に足す（同じファイル名は一度だけ）
+// 写真を一覧に入れる。同じ写真がもうあれば、それを返す。名前が同じだけの別の写真なら、名前に (2) などを付けて入れる
+function registerPhoto(p) {
+  const name = p.path;
+  for (let n = 2; photo.byPath.has(p.path); n++) {
+    const old = photo.byPath.get(p.path);
+    const sameDir = !p.full || !old.full || p.full === old.full;   // 別のフォルダにある同じ名前の写真は、別の写真
+    if (sameDir && (p.full && p.full === old.full || (p.date || old.date ? p.date === old.date : p.file.size === old.file.size))) {
+      if (!old.full && p.full) { old.full = p.full; fillPaths(old); }   // あとから場所を入れて選び直したとき
+      return old;
+    }
+    p.path = name.replace(/(\.[^.]*)?$/, ext => ` (${n})${ext}`);
+  }
+  photo.list.push(p); photo.byPath.set(p.path, p);
+  return null;
+}
+// 写真を一覧に入れる（dir：入れたパス）。新しく入れた写真・前からあった写真・読めない HEIC の数を返す
+async function registerFiles(files, dir) {
+  let heic = 0;
+  const entries = state.items.flatMap(it => it.feature.properties[PHOTOS] || []);
+  const fresh = [], again = [];   // again：前に選んだことのある写真
+  for (const file of files) {
+    const path = file.name;
+    if (!IMAGE_EXT.test(path)) { if (/\.(heic|heif)$/i.test(path)) heic++; continue; }
+    const p = { path, file, lat: null, lng: null, date: '', thumb: '', full: joinPath(dir, file.name) };
+    const known = p.full && entries.find(x => x.パス === p.full);   // 開いたファイルに、同じ場所の写真が記録されていれば、その名前で入れる
+    if (known && !photo.byPath.has(known.ファイル)) p.path = known.ファイル;
+    if (/\.jpe?g$/i.test(path)) Object.assign(p, await readExif(file));
+    const old = registerPhoto(p);
+    if (old) again.push(old); else fresh.push(p);
+  }
+  photo.list.sort((a, b) => (a.date || a.path).localeCompare(b.date || b.path));
+  return { fresh, again, heic };
+}
+async function addPhotoFiles(files) {
+  const { fresh, again, heic } = await registerFiles(files, cleanDir(photoDirEl.value));
+  if (files.length) photoDirEl.value = '';   // 場所は毎回入れ直す（前の場所が別の写真に付かないように）
+  afterPhotosChanged();
+  const made = createFromPhotos([...fresh, ...again]);
+  // 作った箇所（もう登録してある写真なら、その箇所）に地図を寄せる。編集画面は出さない
+  const names = new Set([...fresh, ...again].map(p => p.path));
+  focusItems(made.length ? made : state.items.filter(x => (x.feature.properties[PHOTOS] || []).some(y => names.has(y.ファイル))));
+  // うまくいったときは何も出さない。ピンを置けなかった写真があるときだけ知らせる
+  const noGps = fresh.filter(p => p.lat === null).length;
+  setPhotoMeta([noGps && `撮影場所のない写真 ${noGps} 枚`, heic && `表示できない写真（HEIC）${heic} 枚`].filter(Boolean).join('　'));
+}
+
+// 写真を選んだら、撮影場所に箇所（ピン）を自動で作って写真を登録する。
+// 近い写真（30m以内）は同じ箇所にまとめる。すでにどこかに登録されている写真では作らない
+const GROUP_M = 30;
+function createFromPhotos(list) {
+  const linked = linkedNames();
+  const groups = [];
+  list.filter(p => p.lat !== null && !linked.has(p.path))
+    .sort((a, b) => (a.date || a.path).localeCompare(b.date || b.path))
+    .forEach(p => {
+      const g = groups.find(g => haversine([g[0].lng, g[0].lat], [p.lng, p.lat]) <= GROUP_M);
+      if (g) g.push(p); else groups.push([p]);
+    });
+  const made = [];
+  groups.forEach(g => {
+    const item = { id: state.nextId++, kind: 'point', layer: null, feature: { type: 'Feature',
+      properties: { _sourceFile: `写真 ${g.map(p => p.path).join('・')}`, [PHOTOS]: g.map(p => photoEntry(p.path)) },
+      geometry: { type: 'Point', coordinates: [round7(g[0].lng), round7(g[0].lat)] } } };
+    assignTown(item);
+    state.items.push(item);
+    made.push(item);
+  });
+  if (made.length) { markDirty(); renderAll(false); renderPhotoGrid(); renderMeta(); }
+  return made;
+}
+// 箇所が全部入るように地図を寄せる（1か所ならその場所を真ん中に）
+function focusItems(items) {
+  const b = L.latLngBounds([]);
+  items.forEach(it => { if (it.layer) b.extend(it.layer.getBounds()); });
+  if (b.isValid()) map.fitBounds(b, { padding: [60, 60], maxZoom: 17 });
+}
+function afterPhotosChanged() {
+  document.getElementById('clearPhotosBtn').hidden = photo.list.length === 0;
+  renderPhotoGrid();
+  const it = state.items.find(x => x.id === state.selectedId);
+  if (it) renderLinked(it);
+}
+function setPhotoMeta(t) { document.getElementById('photoMeta').textContent = t; updatePhotoCard(); }
+// 箇所を編集している間は「写真から作成」を隠す。まだ登録先のない写真やお知らせがあるときは、それだけ残す
+function updatePhotoCard() {
+  const editing = state.items.some(x => x.id === state.selectedId);
+  document.getElementById('photoTitle').hidden = document.getElementById('photoPick').hidden = editing;
+  document.getElementById('photoCard').hidden = editing && !unlinkedPhotos().length && !document.getElementById('photoMeta').textContent;
+}
+
+// --- 写真の中の撮影場所・撮影日時（EXIF）を読む ---
+async function readExif(file) {
+  const out = { lat: null, lng: null, date: '' };
+  try {
+    const dv = new DataView(await file.slice(0, 256 * 1024).arrayBuffer());
+    if (dv.getUint16(0) !== 0xFFD8) return out;
+    let off = 2;
+    while (off + 4 < dv.byteLength) {
+      const marker = dv.getUint16(off);
+      if (marker === 0xFFDA) break;
+      const len = dv.getUint16(off + 2);
+      if (marker === 0xFFE1 && dv.getUint32(off + 4) === 0x45786966) { parseTiff(dv, off + 10, out); break; }
+      off += 2 + len;
+    }
+  } catch { /* 読めない写真は位置なしとして扱う */ }
+  return out;
+}
+function parseTiff(dv, tiff, out) {
+  const le = dv.getUint16(tiff) === 0x4949;
+  const u16 = o => dv.getUint16(o, le), u32 = o => dv.getUint32(o, le);
+  const entries = ifd => {
+    const n = u16(ifd), list = {};
+    for (let i = 0; i < n; i++) { const e = ifd + 2 + i * 12; list[u16(e)] = { type: u16(e + 2), count: u32(e + 4), at: e + 8 }; }
+    return list;
+  };
+  const ascii = t => { const p = t.count > 4 ? tiff + u32(t.at) : t.at; let s = ''; for (let i = 0; i < t.count - 1; i++) s += String.fromCharCode(dv.getUint8(p + i)); return s; };
+  const rationals = t => { const p = tiff + u32(t.at); return [0, 1, 2].map(i => u32(p + i * 8) / (u32(p + i * 8 + 4) || 1)); };
+  const ifd0 = entries(tiff + u32(tiff + 4));
+  if (ifd0[0x8769]) {
+    const ex = entries(tiff + u32(ifd0[0x8769].at));
+    if (ex[0x9003]) out.date = ascii(ex[0x9003]).replace(/^(\d{4}):(\d{2}):(\d{2})/, '$1-$2-$3');
+  }
+  if (!out.date && ifd0[0x0132]) out.date = ascii(ifd0[0x0132]).replace(/^(\d{4}):(\d{2}):(\d{2})/, '$1-$2-$3');
+  if (ifd0[0x8825]) {
+    const g = entries(tiff + u32(ifd0[0x8825].at));
+    if (g[2] && g[4]) {
+      const dms = a => a[0] + a[1] / 60 + a[2] / 3600;
+      let lat = dms(rationals(g[2])), lng = dms(rationals(g[4]));
+      if (g[1] && ascii(g[1]) === 'S') lat = -lat;
+      if (g[3] && ascii(g[3]) === 'W') lng = -lng;
+      if (lat && lng) { out.lat = lat; out.lng = lng; }
+    }
+  }
+}
+
+// --- 小さな一覧（縮小版は、見えたときに作る） ---
+const thumbObserver = new IntersectionObserver(entries => {
+  entries.forEach(async e => {
+    if (!e.isIntersecting) return;
+    thumbObserver.unobserve(e.target);
+    const p = photo.byPath.get(e.target.dataset.path);
+    if (p) e.target.src = await thumbOf(p);
+  });
+}, { root: document.getElementById('photoGrid'), rootMargin: '200px' });
+
+async function thumbOf(p) {
+  if (p.thumb) return p.thumb;
+  try {
+    const bmp = await createImageBitmap(p.file, { resizeWidth: 240, resizeQuality: 'medium' });
+    const c = document.createElement('canvas');
+    c.width = bmp.width; c.height = bmp.height;
+    c.getContext('2d').drawImage(bmp, 0, 0);
+    bmp.close();
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.8));
+    p.thumb = URL.createObjectURL(blob);
+  } catch { p.thumb = URL.createObjectURL(p.file); }
+  return p.thumb;
+}
+
+// 選んでいる箇所から写真までの距離（m）。線なら、線の上でいちばん近いところまで
+function distToItem(p, it) {
+  if (!it || p.lat === null) return null;
+  const g = it.feature.geometry, q = [p.lng, p.lat];
+  if (g.type === 'Point') return haversine(g.coordinates, q);
+  if (g.type === 'MultiPoint') return Math.min(...g.coordinates.map(c => haversine(c, q)));
+  const parts = g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : [];
+  let best = Infinity;
+  parts.forEach(cs => cs.slice(1).forEach((b, i) => { best = Math.min(best, distToSegment(q, cs[i], b)); }));
+  return best;
+}
+// 点 q から線分 ab までの距離（m）。狭い範囲なので、平面とみなして計算する
+function distToSegment(q, a, b) {
+  const k = Math.cos(q[1] * Math.PI / 180) * 111320, m = 110540;   // 1度あたりのm（経度・緯度）
+  const ax = (a[0] - q[0]) * k, ay = (a[1] - q[1]) * m, bx = (b[0] - q[0]) * k, by = (b[1] - q[1]) * m;
+  const dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy;
+  const t = len2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len2)) : 0;
+  return Math.hypot(ax + t * dx, ay + t * dy);
+}
+
+// どの箇所にも登録していない写真
+function linkedNames() { return new Set(state.items.flatMap(it => (it.feature.properties[PHOTOS] || []).map(x => x.ファイル))); }
+function unlinkedPhotos() { const names = linkedNames(); return photo.list.filter(p => !names.has(p.path)); }
+// 一覧に出すのは、まだどこにも登録していない写真だけ。全部登録したら「ファイルを選択」だけの最初の形に戻る
+function renderPhotoGrid() {
+  renderPhotoMarkers();
+  renderLegend();
+  updatePhotoCard();
+  const grid = document.getElementById('photoGrid'), photos = unlinkedPhotos();
+  grid.hidden = photos.length === 0;
+  if (!photos.length) { grid.innerHTML = ''; return; }
+  const it = state.items.find(x => x.id === state.selectedId);
+  // 箇所を選んでいるときは、近い写真から並べる
+  const list = photos.map(p => ({ p, d: distToItem(p, it) }));
+  if (it) list.sort((a, b) => (a.d ?? Infinity) - (b.d ?? Infinity));
+  grid.innerHTML = list.map(({ p, d }) => `<div class="pthumb" title="${escapeHtml(p.path)}${p.date ? '\n' + escapeHtml(p.date) : ''}">
+      <img data-path="${escapeHtml(p.path)}" alt="${escapeHtml(p.path)}" ${p.thumb ? `src="${p.thumb}"` : ''}>
+      ${d !== null ? `<span class="pdist">${d < 1000 ? Math.round(d) + 'm' : (d / 1000).toFixed(1) + 'km'}</span>` : ''}
+      <button type="button" class="padd" data-add="${escapeHtml(p.path)}" ${it ? '' : 'hidden'} title="この写真を、選んでいる箇所に登録">＋</button>
+      <div class="pname">${escapeHtml(p.path.split('/').pop())}</div></div>`).join('');
+  grid.querySelectorAll('img:not([src])').forEach(img => thumbObserver.observe(img));
+}
+document.getElementById('photoGrid').addEventListener('click', e => {
+  const add = e.target.closest('[data-add]');
+  if (add) { linkPhoto(add.dataset.add); return; }
+  const img = e.target.closest('img[data-path]');
+  if (img) openViewer(img.dataset.path);
+});
+
+// --- 地図に撮影場所 ---
+function renderPhotoMarkers() {
+  photo.layer.clearLayers();
+  if (!document.getElementById('photoMapToggle').checked) return;
+  unlinkedPhotos().filter(p => p.lat !== null).forEach(p => {
+    const m = L.circleMarker([p.lat, p.lng], { radius: 10, color: '#fff', weight: 3, fillColor: '#7c3aed', fillOpacity: 0.95 });
+    m.bindTooltip(escapeHtml(p.path.split('/').pop()) + (p.date ? `<br>${escapeHtml(p.date)}` : ''));
+    m.on('click', () => { if (!draw.mode) openViewer(p.path); });
+    photo.layer.addLayer(m);
+  });
+}
+document.getElementById('photoMapToggle').onchange = () => { renderPhotoMarkers(); renderLegend(); };
+
+// --- 拡大表示 ---
+let viewerPath = null, viewerUrl = null;
+function openViewer(path) {
+  const p = photo.byPath.get(path);
+  if (!p) return;
+  viewerPath = path;
+  if (viewerUrl) URL.revokeObjectURL(viewerUrl);
+  viewerUrl = URL.createObjectURL(p.file);
+  document.getElementById('viewerImg').src = viewerUrl;
+  const it = state.items.find(x => x.id === state.selectedId);
+  const linked = it && (it.feature.properties[PHOTOS] || []).some(x => x.ファイル === path);
+  document.getElementById('viewerInfo').textContent = `${path}${p.date ? '　' + p.date : ''}${p.lat !== null ? '　撮影場所あり' : ''}`;
+  const btn = document.getElementById('viewerLink');
+  btn.hidden = !it;   // 箇所を編集していないときは出さない
+  btn.disabled = linked;
+  if (it) btn.textContent = linked ? '登録済み' : `「${displayName(it)}」に登録`;
+  const create = document.getElementById('viewerCreate');
+  create.hidden = linkedNames().has(path);   // もうどこかに登録してある写真では作らない
+  create.textContent = p.lat === null ? '地図で場所を選ぶ' : 'この写真の場所に箇所を作る';
+  document.getElementById('viewer').hidden = false;
+}
+// 写真の撮影場所に点の箇所を作り、その写真を登録する（町名・地域も自動で入る）
+// 位置情報のない写真は、地図をタップした場所に作る。どちらも編集画面は出さず、その場所に寄せる
+document.getElementById('viewerCreate').onclick = () => {
+  const p = photo.byPath.get(viewerPath);
+  if (!p) return;
+  closeViewer();
+  if (p.lat !== null) { focusItems([makePhotoPoint(p.lng, p.lat, [p.path])]); return; }
+  if (state.selectedId !== null) closeForm();
+  startDraw('point');
+  draw.photo = p.path;
+};
+// 写真を登録した点の箇所を作る（町名・地域も自動で入る）
+function makePhotoPoint(lng, lat, paths) {
+  const item = { id: state.nextId++, kind: 'point', layer: null, feature: { type: 'Feature',
+    properties: { _sourceFile: `写真 ${paths.join('・')}`, [PHOTOS]: paths.map(photoEntry) },
+    geometry: { type: 'Point', coordinates: [round7(lng), round7(lat)] } } };
+  assignTown(item);
+  state.items.push(item);
+  markDirty();
+  renderAll(false); renderPhotoGrid(); renderMeta();
+  return item;
+}
+function closeViewer() {
+  document.getElementById('viewer').hidden = true;
+  if (viewerUrl) { URL.revokeObjectURL(viewerUrl); viewerUrl = null; }
+}
+document.getElementById('viewerClose').onclick = closeViewer;
+document.getElementById('viewer').addEventListener('click', e => { if (e.target.id === 'viewer') closeViewer(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.getElementById('viewer').hidden) closeViewer(); });
+document.getElementById('viewerLink').onclick = () => { if (viewerPath) { linkPhoto(viewerPath); closeViewer(); } };
+
+// --- 編集画面から、この箇所に写真を足す（撮影場所に関係なく）。ほかの箇所に登録してある写真は飛ばす ---
+let formPending = [];
+function setAddPending(files) {
+  formPending = files;
+  document.getElementById('addPendingBox').hidden = !files.length;
+  document.getElementById('addPendingNames').textContent = !files.length ? '' : files.length === 1 ? files[0].name : `${files[0].name} ほか${files.length - 1}枚`;
+  if (!files.length) document.getElementById('addPhotoDir').value = '';
+}
+function addToPending(files) {
+  const same = (a, b) => a.name === b.name && a.size === b.size && a.lastModified === b.lastModified;
+  setAddPending([...formPending, ...files.filter(f => !formPending.some(x => same(x, f)))]);
+}
+document.getElementById('addPhotoBtn').onclick = async () => {
+  if (!canPickFiles) { document.getElementById('addPhotoInput').click(); return; }
+  try {
+    const hs = await window.showOpenFilePicker({ multiple: true, id: 'geomap-photos',
+      types: [{ description: '写真', accept: { 'image/jpeg': ['.jpg', '.jpeg'], 'image/png': ['.png'], 'image/webp': ['.webp'] } }] });
+    addToPending(await Promise.all(hs.map(h => h.getFile())));
+  } catch (e) { if (e.name !== 'AbortError') setPhotoMeta('写真を開けませんでした：' + e.message); }
+};
+document.getElementById('addPhotoInput').onchange = e => { addToPending([...e.target.files]); e.target.value = ''; };
+document.getElementById('addPhotoDir').addEventListener('change', e => { e.target.value = cleanDir(e.target.value); });
+document.getElementById('addCommitBtn').onclick = async () => {
+  const it = state.items.find(x => x.id === state.selectedId);
+  const files = formPending, dir = cleanDir(document.getElementById('addPhotoDir').value);
+  setAddPending([]);
+  if (!it || !files.length) return;
+  const { fresh, again } = await registerFiles(files, dir);
+  const linked = linkedNames();
+  const arr = it.feature.properties[PHOTOS] || (it.feature.properties[PHOTOS] = []);
+  [...fresh, ...again].forEach(p => { if (!linked.has(p.path)) arr.push(photoEntry(p.path)); });
+  markDirty();
+  afterPhotosChanged(); renderList(); renderMeta();
+};
+
+// --- 箇所への登録 ---
+function photoEntry(path) {
+  const p = photo.byPath.get(path), e = { ファイル: path, 説明: '' };
+  if (p && p.full) e.パス = p.full;
+  return e;
+}
+function linkPhoto(path) {
+  const it = state.items.find(x => x.id === state.selectedId);
+  if (!it) return;
+  const arr = it.feature.properties[PHOTOS] || (it.feature.properties[PHOTOS] = []);
+  if (arr.some(x => x.ファイル === path)) return;
+  arr.push(photoEntry(path));
+  markDirty();
+  renderLinked(it); renderPhotoGrid(); renderList(); renderMeta();
+}
+function renderLinked(it) {
+  const arr = it.feature.properties[PHOTOS] || [];
+  document.getElementById('linkedCount').textContent = arr.length;
+  const box = document.getElementById('linkedList');
+  box.innerHTML = arr.map((x, i) => {
+    const p = photo.byPath.get(x.ファイル);
+    const pic = p ? `<img data-view="${escapeHtml(x.ファイル)}" alt="" ${p.thumb ? `src="${p.thumb}"` : `data-lazy="${escapeHtml(x.ファイル)}"`}>`
+      : `<div class="nofile">${photo.list.length ? '一覧にない写真です' : '写真をまだ選んでいません'}</div>`;
+    return `<div class="lp">${pic}<div><div class="fn">${escapeHtml(x.ファイル)}</div>
+      <input type="text" data-dir="${i}" value="${escapeHtml(dirOf(x.パス))}" placeholder="パス"></div>
+      <div class="ops"><button type="button" data-mv="${i},-1" title="前へ" ${i === 0 ? 'disabled' : ''}>←</button><button type="button" data-mv="${i},1" title="後ろへ" ${i === arr.length - 1 ? 'disabled' : ''}>→</button><button type="button" data-rm="${i}" title="削除">×</button></div></div>`;
+  }).join('');
+  box.querySelectorAll('img[data-lazy]').forEach(async img => { const p = photo.byPath.get(img.dataset.lazy); if (p) img.src = await thumbOf(p); });
+}
+document.getElementById('linkedList').addEventListener('click', e => {
+  const it = state.items.find(x => x.id === state.selectedId);
+  if (!it) return;
+  const arr = it.feature.properties[PHOTOS] || [];
+  const view = e.target.closest('[data-view]');
+  if (view) { openViewer(view.dataset.view); return; }
+  const mv = e.target.closest('[data-mv]'), rm = e.target.closest('[data-rm]');
+  if (mv) { const [i, d] = mv.dataset.mv.split(',').map(Number); [arr[i], arr[i + d]] = [arr[i + d], arr[i]]; }
+  else if (rm) { arr.splice(Number(rm.dataset.rm), 1); if (!arr.length) delete it.feature.properties[PHOTOS]; }
+  else return;
+  markDirty();
+  renderLinked(it); renderPhotoGrid(); renderList(); renderMeta();
+});
+// 写真の場所をあとから直す（入れ終わったときに反映）
+document.getElementById('linkedList').addEventListener('change', e => {
+  const el = e.target.closest('[data-dir]');
+  const it = state.items.find(x => x.id === state.selectedId);
+  if (!el || !it) return;
+  const x = it.feature.properties[PHOTOS][Number(el.dataset.dir)], p = photo.byPath.get(x.ファイル);
+  const dir = cleanDir(el.value);
+  el.value = dir;
+  const full = joinPath(dir, x.パス ? baseOf(x.パス) : p ? p.file.name : x.ファイル);
+  if (full) x.パス = full; else delete x.パス;
+  markDirty(); renderMeta();
+});
+
+// ===== 印刷（A4 縦・1枚に1箇所） =====
+// レイアウトと位置図の範囲は、箇所ごとに properties._印刷 に覚えて GeoJSON にも保存する
+const PRINT = '_印刷';
+const SLOTS = { l2: 2, p2: 0, p1: 0 };   // 1枚目に載せる写真の数
+const PER_PAGE = { p2: 2, p1: 1 };       // 写真だけのページに載せる数
+const printUI = { view: document.getElementById('printView'), sheet: document.getElementById('sheet'), layout: document.getElementById('printLayout') };
+let pmap = null, pItem = null, pUrls = new Map(), pWatch = false;
+
+document.getElementById('printBtn').onclick = openPrint;
+document.getElementById('printBtnSide').onclick = openPrint;
+document.getElementById('printClose').onclick = closePrint;
+document.getElementById('printGo').onclick = () => window.print();
+printUI.layout.onchange = () => {
+  const p = pItem.feature.properties;
+  p[PRINT] = { ...(p[PRINT] || {}), レイアウト: printUI.layout.value };
+  markDirty(); renderMeta();
+  renderSheet();
+};
+
+function openPrint() {
+  const it = state.items.find(x => x.id === state.selectedId);
+  if (!it) return;
+  stopDraw();
+  pItem = it;
+  const saved = (it.feature.properties[PRINT] || {}).レイアウト;
+  printUI.layout.value = SLOTS[saved] !== undefined ? saved : 'l2';   // 前の版のレイアウト（4枚・位置図だけ）は、いちばん上にする
+  printUI.view.hidden = false;
+  renderSheet();
+}
+function closePrint() {
+  if (pmap) { pmap.remove(); pmap = null; }
+  pUrls.forEach(u => URL.revokeObjectURL(u)); pUrls.clear();
+  printUI.view.hidden = true;
+  document.getElementById('photoPages').innerHTML = '';
+  if (pItem && pItem.id === state.selectedId) renderLinked(pItem);   // 写真の並びが変わっているかもしれない
+  pItem = null;
+}
+
+function renderSheet() {
+  const it = pItem, p = it.feature.properties, layout = printUI.layout.value;
+  const dot = baseColor(it);
+  const rows = [
+    ['路線', [p[P.roadtype], p[P.route]].filter(Boolean).join('　') || '—'],
+    ['地域・町名', [p[P.area], p[TOWN]].filter(Boolean).join('　') || '—'],
+  ];
+  if ((p[TAG] || []).length) rows.push(['タグ', p[TAG].join('・')]);
+  if (it.kind === 'line') rows.push(['延長', `${lengthOf(it).toFixed(1)} m`]);
+  rows.push(['備考', p[P.memo] || '']);
+  const d = new Date();
+  printUI.sheet.className = `sheet ${layout}`;
+  printUI.sheet.innerHTML = `
+    <h3>${legendOf(it) ? `<span class="dot" style="background:${escapeHtml(dot)}"></span>${escapeHtml(legendOf(it))}` : ''}
+      <span class="date">出力日 ${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日</span></h3>
+    <table>${rows.map(([k, v]) => `<tr><th>${k}</th><td class="${k === '備考' ? 'memo' : ''}">${escapeHtml(v)}</td></tr>`).join('')}</table>
+    <div class="pmap" id="pmap"></div>
+    <div class="photos" id="pphotos"></div>
+    <div class="foot"><span>背景地図：地理院タイル（国土地理院）</span><span id="pmore"></span></div>`;
+  buildPrintMap();
+  renderPrintPhotos();
+}
+
+function buildPrintMap() {
+  if (pmap) { pmap.remove(); pmap = null; }
+  pWatch = false;
+  const it = pItem, ps = it.feature.properties[PRINT] || {};
+  pmap = L.map('pmap', { zoomControl: true, attributionControl: false, zoomSnap: 0.25 });
+  L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png', { maxZoom: 18 }).addTo(pmap);
+  const color = baseColor(it);
+  L.geoJSON(it.feature, {
+    pointToLayer: (_, ll) => L.marker(ll, { icon: markerIcon(it, false) }),
+    style: () => ({ color, weight: 6, opacity: 0.95 }),
+  }).addTo(pmap);
+  L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(pmap);
+  pmap.invalidateSize();
+  if (ps.中心 && ps.ズーム) pmap.setView(ps.中心, ps.ズーム);
+  else if (it.kind === 'point') pmap.setView(representativePoint(it.feature.geometry).slice().reverse(), 16);
+  else pmap.fitBounds(L.geoJSON(it.feature).getBounds(), { padding: [30, 30], maxZoom: 17 });
+  // 最初の表示が終わってから、動かした範囲を覚えはじめる
+  setTimeout(() => { pWatch = true; }, 300);
+  pmap.on('moveend', () => {
+    if (!pWatch) return;
+    const c = pmap.getCenter(), p = it.feature.properties;
+    p[PRINT] = { ...(p[PRINT] || {}), 中心: [round7(c.lat), round7(c.lng)], ズーム: pmap.getZoom() };
+    markDirty(); renderMeta();
+  });
+}
+
+function slotHtml(i, arr) {
+  const x = arr[i];
+  const p = x && photo.byPath.get(x.ファイル);
+  if (p && !pUrls.has(x.ファイル)) pUrls.set(x.ファイル, URL.createObjectURL(p.file));
+  const inner = !x ? '<span class="none">（写真なし）</span>'
+    : p ? `<img src="${pUrls.get(x.ファイル)}" alt="">` : `<span class="none">${escapeHtml(x.ファイル)}<br>（写真が選ばれていません）</span>`;
+  return `<div class="slot"><div class="ph" draggable="${x ? 'true' : 'false'}" data-i="${i}">${inner}</div>
+  </div>`;
+}
+function renderPrintPhotos() {
+  const it = pItem, n = SLOTS[printUI.layout.value];
+  const arr = it.feature.properties[PHOTOS] || [];
+  const box = document.getElementById('pphotos');
+  box.innerHTML = Array.from({ length: n }, (_, i) => slotHtml(i, arr)).join('');
+  document.getElementById('pmore').textContent = arr.length > n && n > 0 ? `※ 登録した写真のうち ${arr.length - n} 枚は載っていません` : '';
+  renderPhotoPages();
+}
+// 2アップ・1枚ずつ：位置図のあとに、写真だけのページを足す（登録した写真を全部載せる）
+function renderPhotoPages() {
+  const box = document.getElementById('photoPages'), per = PER_PAGE[printUI.layout.value];
+  const arr = pItem.feature.properties[PHOTOS] || [];
+  if (!per || !arr.length) { box.innerHTML = ''; return; }
+  const pages = Math.ceil(arr.length / per);
+  box.innerHTML = Array.from({ length: pages }, (_, pg) => `<div class="sheet photo-page n${per}">
+      <div class="photos">${Array.from({ length: per }, (_, k) => pg * per + k < arr.length ? slotHtml(pg * per + k, arr) : '<div class="slot"></div>').join('')}</div></div>`).join('');
+}
+
+// 写真をドラッグして入れ替える（登録した写真の並び順そのものを入れ替える）
+let dragFrom = null;
+document.getElementById('printPages').addEventListener('dragstart', e => {
+  const ph = e.target.closest('.ph[data-i]');
+  if (!ph) return;
+  dragFrom = Number(ph.dataset.i);
+  e.dataTransfer.effectAllowed = 'move';
+});
+document.getElementById('printPages').addEventListener('dragover', e => {
+  const ph = e.target.closest('.ph[data-i]');
+  if (!ph || dragFrom === null) return;
+  e.preventDefault();
+  document.querySelectorAll('.sheet .ph.over').forEach(x => x.classList.remove('over'));
+  ph.classList.add('over');
+});
+document.getElementById('printPages').addEventListener('drop', e => {
+  const ph = e.target.closest('.ph[data-i]');
+  if (!ph || dragFrom === null) return;
+  e.preventDefault();
+  const to = Number(ph.dataset.i), arr = pItem.feature.properties[PHOTOS] || [];
+  if (to !== dragFrom && arr[dragFrom]) {
+    if (arr[to]) [arr[dragFrom], arr[to]] = [arr[to], arr[dragFrom]];
+    else arr.push(arr.splice(dragFrom, 1)[0]);
+    markDirty(); renderMeta();
+  }
+  dragFrom = null;
+  renderPrintPhotos();
+});
+document.getElementById('printPages').addEventListener('dragend', () => { dragFrom = null; document.querySelectorAll('.sheet .ph.over').forEach(x => x.classList.remove('over')); });
+
+// ===== 保存 =====
+const PHOTO_DIR = '写真';   // KML から見る写真のフォルダ名（KML と同じ場所に置く）
+const SAVE_NAME = '位置図';
+
+// 地理院地図などでは properties がそのまま表になって出るので、人が読む項目だけを文字で入れる。
+// このツールで開き直すためのデータ（写真の説明・アイコン・印刷の範囲）は、表に出ない場所（INNER）に分けて入れる
+const INNER = '_位置図作成';
+const WEB_PHOTO = '状況写真';   // 地理院地図に写真を出すための項目（写真のパスから毎回作る）
+const INNER_KEYS = [TAG, PHOTOS, ICON, PRINT, '_sourceFile'];
+function exportFeature(it) {
+  const p = it.feature.properties, rest = { ...p }, inner = {};
+  INNER_KEYS.forEach(k => { if (rest[k] !== undefined) inner[k] = rest[k]; delete rest[k]; });
+  const show = {
+    [P.name]: legendOf(it), [P.roadtype]: p[P.roadtype], [P.route]: p[P.route], [TAG]: (p[TAG] || []).join('・'),
+    [P.area]: p[P.area], [TOWN]: p[TOWN], [P.length]: it.kind === 'line' ? Math.round(lengthOf(it) * 10) / 10 : '',
+    [P.memo]: p[P.memo], [PHOTOS]: (p[PHOTOS] || []).map(x => x.パス || x.ファイル).join('、'),
+  };
+  // パスが http の写真は、地理院地図で写真が出る書き方（<img>）でも入れる。押すと大きく開く
+  const web = (p[PHOTOS] || []).filter(x => isUrl(x.パス || ''));
+  if (web.length) show[WEB_PHOTO] = web.map(x => `<a href="${escapeHtml(x.パス)}" target="_blank"><img src="${escapeHtml(x.パス)}" width="300"></a>`).join('<br>');
+  Object.keys(show).forEach(k => { delete rest[k]; if (show[k] === undefined || show[k] === '') delete show[k]; });
+  return { type: 'Feature', properties: { ...show, ...rest }, geometry: it.feature.geometry, [INNER]: inner };
+}
+// 読み込んだ箇所の項目を、この画面で使う形に戻す。ほかのソフトで保存し直されて INNER が消えていても、文字から読み取る
+function importProperties(f) {
+  const p = { ...(f.properties || {}), ...(f[INNER] || {}) };
+  delete p[WEB_PHOTO];   // 写真のパスから作り直すので、読み込まない
+  if (p['状況メモ'] !== undefined) { if (p[P.memo] === undefined) p[P.memo] = p['状況メモ']; delete p['状況メモ']; }   // 前の版の「状況メモ」
+  if (typeof p[TAG] === 'string') p[TAG] = p[TAG].split('・').filter(Boolean);
+  if (typeof p[PHOTOS] === 'string') p[PHOTOS] = p[PHOTOS].split('、').filter(Boolean).map(n => baseOf(n) === n ? { ファイル: n, 説明: '' } : { ファイル: baseOf(n), 説明: '', パス: n });
+  [TAG, PHOTOS].forEach(k => { if (p[k] !== undefined && !Array.isArray(p[k])) delete p[k]; });
+  return p;
+}
+function buildGeoJSON() {
   return {
     type: 'FeatureCollection',
-    features,
     metadata: {
+      app: '位置図作成',
       exportedAt: new Date().toISOString(),
-      fileCount: state.fileNames.length,
-      featureCount: features.length
-    }
+      選択肢: { 路線: state.routes },   // 道路種別ごとの路線の一覧
+    },
+    features: state.items.map(exportFeature),
   };
 }
 
-function renderAll() {
-  clearMapLayers();
+// KML（Google Earth Pro・地理院地図で開く用）。写真は「写真/ファイル名」で参照する
+function buildKML() {
+  const xml = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const cdata = s => String(s).replace(/]]>/g, ']]]]><![CDATA[>');
+  const kmlColor = hex => { const h = hex.replace('#', ''); return `ff${h.slice(4, 6)}${h.slice(2, 4)}${h.slice(0, 2)}`; };   // KML は aabbggrr
+  const colors = [...new Set(state.items.map(it => baseColor(it)))];
+  const styles = colors.map((c, i) => `<Style id="s${i}"><IconStyle><color>${kmlColor(c)}</color><scale>1.1</scale></IconStyle><LineStyle><color>${kmlColor(c)}</color><width>4</width></LineStyle></Style>`).join('\n');
+  const coords = cs => cs.map(([x, y]) => `${x},${y},0`).join(' ');
+  const geom = g => g.type === 'Point' ? `<Point><coordinates>${coords([g.coordinates])}</coordinates></Point>`
+    : g.type === 'LineString' ? `<LineString><tessellate>1</tessellate><coordinates>${coords(g.coordinates)}</coordinates></LineString>`
+    : g.type === 'MultiPoint' ? `<MultiGeometry>${g.coordinates.map(c => `<Point><coordinates>${coords([c])}</coordinates></Point>`).join('')}</MultiGeometry>`
+    : `<MultiGeometry>${g.coordinates.map(cs => `<LineString><tessellate>1</tessellate><coordinates>${coords(cs)}</coordinates></LineString>`).join('')}</MultiGeometry>`;
+  const placemarks = state.items.map(it => {
+    const p = it.feature.properties;
+    const rows = [['道路種別', p[P.roadtype]], ['路線', p[P.route]], ['地域', p[P.area]], ['町名', p[TOWN]], ['タグ', (p[TAG] || []).join('・')],
+      ['延長', it.kind === 'line' ? `${lengthOf(it).toFixed(1)} m` : ''], ['備考', p[P.memo]]].filter(([, v]) => v);
+    const photos = (p[PHOTOS] || []).map(x => `<p><img src="${xml(x.パス || PHOTO_DIR + '/' + x.ファイル)}" width="400"><br>${xml(x.説明 || x.ファイル)}</p>`).join('');
+    const desc = `<table border="1" cellpadding="3">${rows.map(([k, v]) => `<tr><th>${xml(k)}</th><td>${xml(v).replace(/\n/g, '<br>')}</td></tr>`).join('')}</table>${photos}`;
+    return `<Placemark><name>${xml(legendOf(it) || p[TOWN] || '')}</name><styleUrl>#s${colors.indexOf(baseColor(it))}</styleUrl>
+<description><![CDATA[${cdata(desc)}]]></description>${geom(it.feature.geometry)}</Placemark>`;
+  }).join('\n');
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${xml(SAVE_NAME)}</name>\n${styles}\n${placemarks}\n</Document></kml>\n`;
+}
 
-  const bounds = [];
-
-  state.features.forEach(feature => {
-    const color = feature.properties._color === 'unknown' ? '#94a3b8' : feature.properties._color;
-    const latlngs = feature.geometry.coordinates.map(([lng, lat]) => [lat, lng]);
-    const layer = L.polyline(latlngs, {
-      color,
-      weight: 3,
-      dashArray: feature.properties._dashArray === 'solid' ? null : feature.properties._dashArray,
-      opacity: Number(feature.properties._opacity) || 0.9
-    }).addTo(map);
-
-    layer.bindPopup(`${escapeHtml(feature.properties._color)} / ${escapeHtml(feature.properties._dashArray)}<br>${feature.properties._lengthKm.toFixed(3)} km`);
-    state.mapLayers.push(layer);
-    bounds.push(...latlngs);
+const IMAGE = '画像';
+// 写真を文字（Base64）で入れた GeoJSON も開けるようにしておく（前に試した形。いまは書き出していない）
+function takeOutPhotos(it) {
+  const arr = it.feature.properties[PHOTOS];
+  if (!Array.isArray(arr)) return;
+  it.feature.properties[PHOTOS] = arr.map(x => {
+    const { [IMAGE]: text, 撮影日時: date, 撮影位置: at, ...rest } = x;
+    const m = /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(text || '');
+    if (!m) return rest;
+    const bytes = Uint8Array.from(atob(m[2]), c => c.charCodeAt(0));
+    const p = { path: rest.ファイル, file: new File([bytes], rest.ファイル, { type: m[1] }), thumb: '', date: date || '',
+      lng: Array.isArray(at) ? at[0] : null, lat: Array.isArray(at) ? at[1] : null };
+    const old = registerPhoto(p);
+    return { ...rest, ファイル: (old || p).path };
   });
-
-  if (bounds.length) {
-    map.fitBounds(bounds, { padding: [30, 30] });
+}
+// ===== 開いたファイルに上書き保存・編集中の目印 =====
+// 1つのファイルだけを開いたときは、そのファイルとつながったままにして、同じ名前で保存すると上書きする。
+// 編集を始めたら、ファイルの中に「誰が・いつから」の目印を書く。保存すると消える
+const LOCK = '_編集中';
+const USER_STORE = 'geomap-user';
+const session = (crypto.randomUUID && crypto.randomUUID()) || String(Math.random());
+const DOC0 = { handle: null, name: '', stamp: 0, text: '', mine: false, busy: null, readOnly: false, ignore: '', lock: null };
+const doc = { ...DOC0 };
+function unbindDoc() { Object.assign(doc, DOC0); renderReadOnly(); }
+function renderReadOnly() {
+  document.body.classList.toggle('read-only', doc.readOnly);
+  if (doc.readOnly) setStatus(lockLabel(doc.lock));
+}
+async function canWrite(h) {
+  if (!h.queryPermission) return true;
+  const o = { mode: 'readwrite' };
+  return (await h.queryPermission(o)) === 'granted' || (await h.requestPermission(o)) === 'granted';
+}
+function lockOf(text) { try { const l = JSON.parse(text)[LOCK]; return l && l.id ? l : null; } catch { return null; } }
+function withLock(text, lock) {
+  const j = JSON.parse(text);
+  delete j[LOCK];
+  if (lock) j[LOCK] = lock;
+  return JSON.stringify(j, null, 2);
+}
+async function writeText(h, text) {
+  const w = await h.createWritable();
+  await w.write(text);
+  await w.close();
+  return (await h.getFile()).lastModified;
+}
+function lockLabel(l) {
+  const d = new Date(l.開始), now = new Date(), two = n => String(n).padStart(2, '0');
+  const day = d.toDateString() === now.toDateString() ? '' : `${d.getMonth() + 1}/${d.getDate()} `;
+  return `${l.名前 || '誰か'}さんが編集中（${day}${two(d.getHours())}:${two(d.getMinutes())}から）`;
+}
+function userName() {
+  let n = '';
+  try { n = localStorage.getItem(USER_STORE) || ''; } catch { /* 覚えられなくても動く */ }
+  if (!n) {
+    n = (prompt('名前') || '').trim();
+    try { if (n) localStorage.setItem(USER_STORE, n); } catch { /* 同上 */ }
   }
-
-  updateSummary();
-  updateFileList();
-  updateButtons();
+  return n;
 }
-
-function clearMapLayers() {
-  state.mapLayers.forEach(layer => map.removeLayer(layer));
-  state.mapLayers = [];
+// ほかの人が先に保存した・編集中のときは、そのファイルとのつながりを切る（変更は別のファイルに保存してもらう）
+function lostFile(l) {
+  unbindDoc();
+  alert(l ? `${lockLabel(l)}です。この変更は別の名前で保存してください` : 'ほかの人が先に保存しました。この変更は別の名前で保存してください');
 }
+function othersLock(l) { return l && l.id !== session && l.id !== doc.ignore; }
 
-function updateSummary() {
-  const summaryList = document.getElementById('summaryList');
-  const groups = aggregateByColorAndDash(state.features);
-  const total = groups.reduce((sum, group) => sum + group.totalKm, 0);
-
-  if (!groups.length) {
-    summaryList.innerHTML = '<div class="summary-item">まだ集計結果はありません</div>';
-  } else {
-    summaryList.innerHTML = groups.map(group => {
-      const swatchColor = group.color === 'unknown' ? '#94a3b8' : escapeHtml(group.color);
-      const label = `color: ${escapeHtml(group.color)} / dash: ${escapeHtml(group.dashArray)}`;
-      return `
-        <div class="summary-item">
-          <div class="summary-top">
-            <div class="summary-label">
-              <span class="swatch" style="background:${swatchColor}"></span>
-              <span class="summary-key">${label}</span>
-            </div>
-            <span class="summary-value">${group.totalKm.toFixed(3)} km</span>
-          </div>
-          <div class="summary-meta">${group.count} 本</div>
-        </div>
-      `;
-    }).join('');
+function markDirty() {
+  state.dirty = true;
+  if (doc.handle && !doc.mine && !doc.busy && !doc.readOnly) doc.busy = takeLock().finally(() => { doc.busy = null; });
+}
+async function takeLock() {
+  const h = doc.handle;
+  try {
+    if (!(await canWrite(h))) throw new Error('no permission');
+    const f = await h.getFile(), text = await f.text(), l = lockOf(text);
+    if (doc.handle !== h) return;
+    if (f.lastModified !== doc.stamp || othersLock(l)) { lostFile(othersLock(l) ? l : null); return; }
+    const lock = { 名前: userName(), 開始: new Date().toISOString(), id: session };
+    doc.text = withLock(text, null);
+    doc.stamp = await writeText(h, withLock(text, lock));
+    doc.mine = true;
+  } catch {
+    if (doc.handle === h) { unbindDoc(); setStatus('このファイルには上書きできません。別の名前で保存してください'); }
   }
-
-  setText('statTotal', `${total.toFixed(3)} km`);
-  setText('fileCount', String(state.fileNames.length));
-  setText('featureCount', String(state.features.length));
+}
+async function releaseLock() {   // 保存せずにやめるとき、目印を消す（中身は開いたときのまま）
+  if (!doc.mine) return;
+  const h = doc.handle, text = doc.text;   // すぐあとにつながりを切っても消せるように、先に覚えておく
+  doc.mine = false;
+  try { if ((lockOf(await (await h.getFile()).text()) || {}).id === session) await writeText(h, text); } catch { /* 消せなければ、次の人が「目印を消して開く」 */ }
+}
+async function overwrite() {
+  if (doc.busy) await doc.busy;
+  const h = doc.handle;
+  if (!h || !(await canWrite(h))) return false;
+  const f = await h.getFile(), l = lockOf(await f.text());
+  if (f.lastModified !== doc.stamp || othersLock(l)) { lostFile(othersLock(l) ? l : null); return false; }
+  const text = FORMATS.geojson.make();
+  doc.stamp = await writeText(h, text);
+  doc.text = text; doc.mine = false; doc.ignore = '';
+  return true;
 }
 
-function updateFileList() {
-  const container = document.getElementById('fileList');
-
-  if (!state.fileNames.length) {
-    container.innerHTML = '<div class="file-item">まだファイルはありません</div>';
-    return;
+// 開く。1つだけ開いたときは、そのファイルとつながったままにする
+async function openFiles() {
+  if (!window.showOpenFilePicker) { document.getElementById('fileInput').click(); return; }
+  let hs;
+  try {
+    hs = await window.showOpenFilePicker({ multiple: true, types: [{ description: 'GeoJSON', accept: { 'application/geo+json': ['.geojson', '.json'] } }] });
+  } catch { return; }   // 選ばずに閉じた
+  await openHandles(hs);
+}
+async function openHandles(hs) {
+  try {
+    const files = await Promise.all(hs.map(h => h.getFile()));
+    const bind = hs.length === 1 && !state.items.length;
+    let readOnly = false, ignore = '', lock = null;
+    if (bind) {
+      lock = lockOf(await files[0].text());
+      if (lock && lock.id !== session) {
+        const a = await askLock(lock);
+        if (a === null) return;
+        readOnly = a === 'view';
+        if (a === 'clear') ignore = lock.id;
+      }
+    }
+    if (doc.handle) { await releaseLock(); unbindDoc(); }
+    loadGeoJSONResults(await Promise.all(files.map(readGeoJSON)));
+    if (bind) Object.assign(doc, { handle: hs[0], name: files[0].name, stamp: files[0].lastModified, readOnly, ignore, lock });
+    renderReadOnly();
+    renderMeta();
+  } catch (err) {
+    setStatus('読み込みに失敗しました：' + err.message);
   }
-
-  container.innerHTML = state.fileNames
-    .map(name => `<div class="file-item">${escapeHtml(name)}</div>`)
-    .join('');
+}
+// アプリとしてインストールしたとき、ダブルクリックされた .geojson を受け取って開く（「開く」と同じ。上書き保存もできる）
+if ('launchQueue' in window) {
+  window.launchQueue.setConsumer(params => { if (params.files && params.files.length) openHandles(params.files); });
+}
+const lockView = document.getElementById('lockView');
+function askLock(l) {
+  document.getElementById('lockText').textContent = lockLabel(l);
+  lockView.hidden = false;
+  return new Promise(resolve => {
+    lockView.onclick = e => {
+      const b = e.target.closest('[data-a]');
+      if (!b && e.target !== lockView) return;
+      lockView.hidden = true;
+      resolve(b && b.dataset.a ? b.dataset.a : null);
+    };
+  });
 }
 
-function updateButtons() {
-  const hasData = state.features.length > 0;
-  document.getElementById('exportBtn').disabled = !hasData;
-  document.getElementById('clearBtn').disabled = !hasData;
+// すべての箇所を、GeoJSON か KML で保存する。写真は入れず、ファイル名だけを書く
+const FORMATS = {
+  geojson: { type: 'application/geo+json', make: () => JSON.stringify(buildGeoJSON(), null, 2) },
+  kml: { type: 'application/vnd.google-earth.kml+xml', make: buildKML },
+};
+const saveForm = document.getElementById('saveForm'), saveView = document.getElementById('saveView'), saveName = document.getElementById('saveName');
+function openSave() {
+  if (!state.items.length) return;
+  const d = new Date(), two = n => String(n).padStart(2, '0');
+  saveName.value = doc.handle && !doc.readOnly ? doc.name.replace(/\.(geojson|json)$/i, '')   // 開いたファイルと同じ名前なら上書き
+    : `${SAVE_NAME}_${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}_${two(d.getHours())}${two(d.getMinutes())}`;
+  saveForm.fmt.value = 'geojson';
+  document.getElementById('saveExt').textContent = '.geojson';
+  saveView.hidden = false;
+  saveName.focus(); saveName.select();
 }
-
-function exportMergedGeoJSON() {
-  if (!state.features.length) return;
-
-  const merged = buildMergedGeoJSON(state.features);
-  const blob = new Blob([JSON.stringify(merged, null, 2)], { type: 'application/geo+json' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `merged_${new Date().toISOString().slice(0, 10)}.geojson`;
-  link.click();
-  URL.revokeObjectURL(url);
-}
+function closeSave() { saveView.hidden = true; }
+saveForm.addEventListener('change', () => { document.getElementById('saveExt').textContent = `.${saveForm.fmt.value}`; });
+document.getElementById('saveCancel').onclick = closeSave;
+saveView.addEventListener('click', e => { if (e.target === saveView) closeSave(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !saveView.hidden) closeSave(); });
+saveForm.addEventListener('submit', async e => {
+  e.preventDefault();
+  const ext = saveForm.fmt.value;
+  const name = saveName.value.trim().replace(/\.(geojson|kml)$/i, '').replace(/[\\/:*?"<>|]/g, '_') || SAVE_NAME;   // ファイル名に使えない文字は _ にする
+  try {
+    const same = ext === 'geojson' && doc.handle && !doc.readOnly && `${name}.geojson` === doc.name.replace(/\.json$/i, '.geojson');
+    if (same && await overwrite()) {
+      state.dirty = false;
+      setStatus(''); renderMeta(); showSaved(); closeSave();
+      return;
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([FORMATS[ext].make()], { type: FORMATS[ext].type }));
+    a.download = `${name}.${ext}`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    if (ext === 'geojson') state.dirty = false;   // KML はこの画面で開けないので、保存済みにはしない
+    setStatus('');
+    renderMeta();
+    showSaved();
+    closeSave();
+  } catch (err) {
+    closeSave();
+    setStatus('保存できませんでした：' + err.message);
+  }
+});
 
 function clearAll() {
-  state.features = [];
-  state.fileNames = [];
-  clearMapLayers();
-  updateSummary();
-  updateFileList();
-  updateButtons();
-  setStatus('GeoJSONを読み込んでください');
-  map.setView(INITIAL_VIEW, 12);
+  if (state.dirty && !confirm('保存していない変更があります。閉じてもいいですか？')) return;
+  stopDraw();
+  releaseLock(); unbindDoc();
+  state.items.forEach(it => it.layer && map.removeLayer(it.layer));
+  state.items = []; state.fileNames = []; state.selectedId = null; state.dirty = false;
+  document.getElementById('infoCard').hidden = true;
+  document.getElementById('kindBadge').hidden = true;
+  renderAll(false);
+  renderPhotoGrid();
+  map.setView(INITIAL_VIEW, 11);
+  setStatus('');
 }
 
-function setStatus(text) {
-  setText('statusText', text);
-}
+renderLegend();
+map.attributionControl.addAttribution('町名：広島県 DoboX（CC BY 4.0）を加工');
 
-function setText(id, text) {
-  document.getElementById(id).textContent = text;
-}
+// 保存せずに閉じようとしたら止める
+window.addEventListener('beforeunload', e => { if (state.dirty) { e.preventDefault(); e.returnValue = ''; } });
 
+function setStatus(text) { document.getElementById('statusText').textContent = text; }
 function escapeHtml(value) {
-  return String(value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+  return String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 </script>
 </body>
