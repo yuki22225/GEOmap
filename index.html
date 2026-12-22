@@ -305,6 +305,7 @@
         </div>
 
         <label class="field"><span>タグ</span><select id="f-tag"></select></label>
+        <label class="field"><span>対応状況</span><select id="f-status"></select></label>
 
         <div class="row2">
           <div class="field"><span>地域</span><div class="town" id="f-area">—</div></div>
@@ -388,7 +389,8 @@
       <button type="button" class="button primary" id="finishBtn" hidden>描き終わる</button>
       <button type="button" class="button" id="cancelBtn" hidden>やめる</button>
       <span class="msg" id="drawMsg"></span>
-      <label class="msg" style="margin-left:6px">色分け <select id="colorMode"></select></label>
+      <span class="sep"></span>
+      <button type="button" class="button" id="baseBtn">航空写真</button>
     </div>
   </main>
 </div>
@@ -426,6 +428,7 @@
     <div class="viewer-bar">
       <span class="grow" id="viewerInfo"></span>
       <button type="button" class="button small" id="viewerCreate">この写真の場所に箇所を作る</button>
+      <button type="button" class="button small" id="viewerLine">線を描く</button>
       <button type="button" class="button small primary" id="viewerLink">この箇所に登録</button>
       <button type="button" class="button small" id="viewerClose">閉じる</button>
     </div>
@@ -471,6 +474,10 @@ const AREA_PREFIX = [['西城町', '西城'], ['東城町', '東城'], ['高野�
 // 凡例は文字で入れる。地域・町名は位置から自動。延長は線から自動で計算する（入力欄はない）
 const P = { name: '凡例', route: '路線名', roadtype: '道路種別', area: '地域', length: '延長_m', memo: '備考' };
 const TOWN = '町名';     // 位置から自動で取得する（入力欄はない）
+const STATUS = '対応状況';   // 選ぶのは「対応予定」「対応済み」。空は「候補」
+const STATUSES = ['対応予定', '対応済み'];
+const STATUS_NONE = '候補';
+const statusOf = it => STATUSES.includes(it.feature.properties[STATUS]) ? it.feature.properties[STATUS] : STATUS_NONE;
 const TAG = 'タグ';      // ['切削オーバーレイ', ...]。付けなくてもよい
 const TAGS = ['切削オーバーレイ', 'オーバーレイ', '支障木', '側溝清掃', 'その他'];   // タグの選択肢
 const PHOTOS = '写真';   // [{ ファイル: 写真のファイル名, 説明: '', パス: 写真の場所＋ファイル名（入れたときだけ） }]
@@ -489,10 +496,24 @@ const state = {
 
 // ===== 地図 =====
 const map = L.map('map', { zoomControl: true }).setView(INITIAL_VIEW, 11);
-const gsiLayer = L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png', {
+// 背景は地理院タイルの「淡色地図」（色が薄く、箇所が目立つ）と「全国最新写真（航空写真）」を切り替える。印刷の位置図も同じ背景にする
+const BASES = {
+  std: 'https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png',
+  photo: 'https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg',
+};
+let baseName = 'std';
+const baseTile = name => L.tileLayer(BASES[name], {
   attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank">地理院タイル</a>',
   maxZoom: 18,
-}).addTo(map);
+});
+let baseLayer = baseTile(baseName).addTo(map);
+document.getElementById('baseBtn').onclick = e => {
+  baseName = baseName === 'std' ? 'photo' : 'std';
+  map.removeLayer(baseLayer);
+  baseLayer = baseTile(baseName).addTo(map);
+  baseLayer.bringToBack();
+  e.currentTarget.classList.toggle('on', baseName === 'photo');
+};
 window.addEventListener('resize', () => map.invalidateSize());
 
 // ===== 選択肢の準備 =====
@@ -674,17 +695,8 @@ function lengthOf(item) {
 
 // ===== 表示 =====
 // ===== 色分けと凡例 =====
-const UNSET_COLOR = '#94a3b8';
-const SELECT_COLOR = '#111827';   // 選んでいる箇所（どの色分けの色とも重ならない黒）
+const SELECT_COLOR = '#e600e6';   // 選んでいる箇所（対応状況のどの色とも重ならない赤紫）
 const PHOTO_COLOR = '#7c3aed';
-const COLOR_MODES = {
-  凡例: { legend: true },
-  道路種別: { key: P.roadtype, colors: { 国道: '#d62728', 主要県道: '#1f77b4', 一般県道: '#2ca02c' } },
-};
-// 凡例：入力された文字ごとに、色を自動で割り当てる（出てきた順）。
-// 凡例のない箇所を赤にするので、凡例の色には赤を使わない
-const NO_LEGEND_COLOR = '#e11d48';
-const LEGEND_PALETTE = ['#2563eb', '#16a34a', '#f59e0b', '#0891b2', '#db2777', '#65a30d', '#ea580c', '#0f766e', '#a16207', '#475569'];
 function legendValues() {
   return [...new Set(state.items.map(it => legendOf(it)).filter(Boolean))];
 }
@@ -692,20 +704,10 @@ function legendOf(it) {
   const p = it.feature.properties;
   return String(p[P.name] ?? p['箇所名'] ?? '').trim();   // 前の版の「箇所名」も凡例として読む
 }
-const colorModeEl = document.getElementById('colorMode');
-colorModeEl.innerHTML = Object.keys(COLOR_MODES).map(k => `<option value="${k}">${k}</option>`).join('');
-colorModeEl.onchange = () => renderAll(false);
 
-const POINT_COLOR = '#2563eb';   // 点はいつも青
-function baseColor(item) {
-  if (item.kind === 'point') return POINT_COLOR;
-  const mode = COLOR_MODES[colorModeEl.value];
-  if (mode.legend) {
-    const v = legendOf(item);
-    return v ? LEGEND_PALETTE[legendValues().indexOf(v) % LEGEND_PALETTE.length] : NO_LEGEND_COLOR;
-  }
-  return mode.colors[item.feature.properties[mode.key]] || UNSET_COLOR;
-}
+// 色は対応状況で決まる（点も線も）。どこが残っているかが一目で分かるように
+const STATUS_COLORS = { 候補: '#2563eb', 対応予定: '#ff1a1a', 対応済み: '#111111' };   // これからやる所は赤、終わった所（実績）は黒
+function baseColor(item) { return STATUS_COLORS[statusOf(item)]; }
 function itemStyle(item, selected) {
   const p = item.feature.properties;
   const color = baseColor(item);
@@ -799,17 +801,11 @@ legend.onAdd = () => L.DomUtil.create('div', 'legend');
 legend.addTo(map);
 function renderLegend() {
   const el = legend.getContainer();
-  const name = colorModeEl.value, mode = COLOR_MODES[name];
-  const rows = [];
-  if (mode.legend) {
-    legendValues().forEach((v, i) => {
-      const its = state.items.filter(it => legendOf(it) === v);   // 点だけの凡例は青
-      rows.push({ c: its.some(it => it.kind === 'line') ? LEGEND_PALETTE[i % LEGEND_PALETTE.length] : POINT_COLOR, label: v, n: its.length });
-    });
-  } else {
-    const count = v => state.items.filter(it => (it.feature.properties[mode.key] || '') === v).length;
-    Object.entries(mode.colors).forEach(([v, c]) => rows.push({ c, label: v, n: count(v) }));
-  }
+  const name = STATUS, rows = [];
+  [STATUS_NONE, ...STATUSES].forEach(v => {
+    const n = state.items.filter(it => statusOf(it) === v).length;
+    if (n) rows.push({ c: STATUS_COLORS[v], label: v, n });
+  });
   const nPhoto = unlinkedPhotos().filter(p => p.lat !== null).length;
   const photoOn = document.getElementById('photoMapToggle').checked && nPhoto > 0;
   el.hidden = !photoOn && (!rows.length || !state.items.length);   // 出すものがなければ枠ごと隠す
@@ -974,6 +970,7 @@ function fillForm(it) {
   F.name.value = legendOf(it);
   renderLegendList();
   renderTags(it);
+  statusEl.value = STATUSES.includes(it.feature.properties[STATUS]) ? it.feature.properties[STATUS] : '';
   // 道路種別 → その種別の路線の選択肢 → 路線、の順に入れる
   F.roadtype.value = p[P.roadtype] ?? '';
   F.route.value = '';
@@ -1030,6 +1027,17 @@ function addRouteFromInput() {
   F.route.dispatchEvent(new Event('input'));
   input.value = ''; routeBox.hidden = true;
 }
+
+// ===== 対応状況（空なら候補）。変えるとすぐ地図の色が変わる =====
+const statusEl = document.getElementById('f-status');
+fillSelect(statusEl, STATUSES);
+statusEl.addEventListener('input', () => {
+  const it = state.items.find(x => x.id === state.selectedId);
+  if (!it) return;
+  if (statusEl.value) it.feature.properties[STATUS] = statusEl.value; else delete it.feature.properties[STATUS];
+  markDirty();
+  renderAll(false); renderMeta();
+});
 
 // ===== タグ（選ばなくてもよい） =====
 const tagEl = document.getElementById('f-tag');
@@ -1126,7 +1134,10 @@ function finishLine() {
   // ダブルクリックは「クリック2回」も起こすので、同じ場所に重なった点を除く
   const pts = draw.latlngs.filter((ll, i, a) => i === 0 || ll.distanceTo(a[i - 1]) > 0.5);
   if (pts.length < 2) { drawUI.msg.textContent = '線には2点以上必要です'; return; }
-  addDrawnFeature('line', { type: 'LineString', coordinates: pts.map(ll => [round7(ll.lng), round7(ll.lat)]) });
+  const geometry = { type: 'LineString', coordinates: pts.map(ll => [round7(ll.lng), round7(ll.lat)]) };
+  const path = draw.photo;
+  if (path) { stopDraw(); focusItems([makePhotoItem('line', geometry, [path])]); return; }   // 位置のない写真の線
+  addDrawnFeature('line', geometry);
   stopDraw();
 }
 function addDrawnFeature(kind, geometry) {
@@ -1564,7 +1575,8 @@ function openViewer(path) {
   if (it) btn.textContent = linked ? '登録済み' : `「${displayName(it)}」に登録`;
   const create = document.getElementById('viewerCreate');
   create.hidden = linkedNames().has(path);   // もうどこかに登録してある写真では作らない
-  create.textContent = p.lat === null ? '地図で場所を選ぶ' : 'この写真の場所に箇所を作る';
+  create.textContent = p.lat === null ? '点を置く' : 'この写真の場所に箇所を作る';
+  document.getElementById('viewerLine').hidden = create.hidden || p.lat !== null;   // 位置のない写真は、点か線かを選べる
   document.getElementById('viewer').hidden = false;
 }
 // 写真の撮影場所に点の箇所を作り、その写真を登録する（町名・地域も自動で入る）
@@ -1578,11 +1590,21 @@ document.getElementById('viewerCreate').onclick = () => {
   startDraw('point');
   draw.photo = p.path;
 };
+document.getElementById('viewerLine').onclick = () => {
+  const p = photo.byPath.get(viewerPath);
+  if (!p) return;
+  closeViewer();
+  if (state.selectedId !== null) closeForm();
+  startDraw('line');
+  draw.photo = p.path;
+};
 // 写真を登録した点の箇所を作る（町名・地域も自動で入る）
 function makePhotoPoint(lng, lat, paths) {
-  const item = { id: state.nextId++, kind: 'point', layer: null, feature: { type: 'Feature',
-    properties: { _sourceFile: `写真 ${paths.join('・')}`, [PHOTOS]: paths.map(photoEntry) },
-    geometry: { type: 'Point', coordinates: [round7(lng), round7(lat)] } } };
+  return makePhotoItem('point', { type: 'Point', coordinates: [round7(lng), round7(lat)] }, paths);
+}
+function makePhotoItem(kind, geometry, paths) {
+  const item = { id: state.nextId++, kind, layer: null, feature: { type: 'Feature',
+    properties: { _sourceFile: `写真 ${paths.join('・')}`, [PHOTOS]: paths.map(photoEntry) }, geometry } };
   assignTown(item);
   state.items.push(item);
   markDirty();
@@ -1734,6 +1756,7 @@ function renderSheet() {
     ['地域・町名', [p[P.area], p[TOWN]].filter(Boolean).join('　') || '—'],
   ];
   if ((p[TAG] || []).length) rows.push(['タグ', p[TAG].join('・')]);
+  if (STATUSES.includes(p[STATUS])) rows.push(['対応状況', p[STATUS]]);
   if (it.kind === 'line') rows.push(['延長', `${lengthOf(it).toFixed(1)} m`]);
   rows.push(['備考', p[P.memo] || '']);
   const d = new Date();
@@ -1754,7 +1777,7 @@ function buildPrintMap() {
   pWatch = false;
   const it = pItem, ps = it.feature.properties[PRINT] || {};
   pmap = L.map('pmap', { zoomControl: true, attributionControl: false, zoomSnap: 0.25 });
-  L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png', { maxZoom: 18 }).addTo(pmap);
+  L.tileLayer(BASES[baseName], { maxZoom: 18 }).addTo(pmap);
   const color = baseColor(it);
   L.geoJSON(it.feature, {
     pointToLayer: (_, ll) => L.marker(ll, { icon: markerIcon(it, false) }),
@@ -1846,6 +1869,7 @@ function exportFeature(it) {
   INNER_KEYS.forEach(k => { if (rest[k] !== undefined) inner[k] = rest[k]; delete rest[k]; });
   const show = {
     [P.name]: legendOf(it), [P.roadtype]: p[P.roadtype], [P.route]: p[P.route], [TAG]: (p[TAG] || []).join('・'),
+    [STATUS]: STATUSES.includes(p[STATUS]) ? p[STATUS] : '',   // 空（候補）のときは書かない
     [P.area]: p[P.area], [TOWN]: p[TOWN], [P.length]: it.kind === 'line' ? Math.round(lengthOf(it) * 10) / 10 : '',
     [P.memo]: p[P.memo], [PHOTOS]: (p[PHOTOS] || []).map(x => x.パス || x.ファイル).join('、'),
   };
@@ -1859,6 +1883,7 @@ function exportFeature(it) {
 function importProperties(f) {
   const p = { ...(f.properties || {}), ...(f[INNER] || {}) };
   delete p[WEB_PHOTO];   // 写真のパスから作り直すので、読み込まない
+  if (!STATUSES.includes(p[STATUS])) delete p[STATUS];   // 候補は空として持つ
   if (p['状況メモ'] !== undefined) { if (p[P.memo] === undefined) p[P.memo] = p['状況メモ']; delete p['状況メモ']; }   // 前の版の「状況メモ」
   if (typeof p[TAG] === 'string') p[TAG] = p[TAG].split('・').filter(Boolean);
   if (typeof p[PHOTOS] === 'string') p[PHOTOS] = p[PHOTOS].split('、').filter(Boolean).map(n => baseOf(n) === n ? { ファイル: n, 説明: '' } : { ファイル: baseOf(n), 説明: '', パス: n });
@@ -1891,7 +1916,7 @@ function buildKML() {
     : `<MultiGeometry>${g.coordinates.map(cs => `<LineString><tessellate>1</tessellate><coordinates>${coords(cs)}</coordinates></LineString>`).join('')}</MultiGeometry>`;
   const placemarks = state.items.map(it => {
     const p = it.feature.properties;
-    const rows = [['道路種別', p[P.roadtype]], ['路線', p[P.route]], ['地域', p[P.area]], ['町名', p[TOWN]], ['タグ', (p[TAG] || []).join('・')],
+    const rows = [['道路種別', p[P.roadtype]], ['路線', p[P.route]], ['地域', p[P.area]], ['町名', p[TOWN]], ['タグ', (p[TAG] || []).join('・')], ['対応状況', STATUSES.includes(p[STATUS]) ? p[STATUS] : ''],
       ['延長', it.kind === 'line' ? `${lengthOf(it).toFixed(1)} m` : ''], ['備考', p[P.memo]]].filter(([, v]) => v);
     const photos = (p[PHOTOS] || []).map(x => `<p><img src="${xml(x.パス || PHOTO_DIR + '/' + x.ファイル)}" width="400"><br>${xml(x.説明 || x.ファイル)}</p>`).join('');
     const desc = `<table border="1" cellpadding="3">${rows.map(([k, v]) => `<tr><th>${xml(k)}</th><td>${xml(v).replace(/\n/g, '<br>')}</td></tr>`).join('')}</table>${photos}`;
